@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WASM vs JavaScript - 3D Performance Benchmark</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <h1>⚡ WASM vs JavaScript Performance</h1>
+        <p>Heavy 3D computations benchmarked: Rust/WASM vs pure JavaScript</p>
+        <div style="margin-top: 1rem;">
+            <span class="badge badge-wasm">Rust/WASM</span>
+            <span class="badge badge-js">JavaScript</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- Summary Section -->
+        <section class="summary-section">
+            <div class="section-header">
+                <h2><span class="icon">📊</span> Performance Summary</h2>
+                <button class="btn btn-primary" id="run-all-btn" onclick="runAllBenchmarks()">
+                    ▶ Run All Benchmarks
+                </button>
+            </div>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="value" id="summary-avg">—</div>
+                    <div class="label">Average Speedup</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value" id="summary-max">—</div>
+                    <div class="label">Max Speedup</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value" id="summary-tests">0</div>
+                    <div class="label">Tests Completed</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value" id="summary-status">Ready</div>
+                    <div class="label">Status</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Matrix Operations -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">🔢</span> Matrix Operations</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-matrix-chain">
+                    <h3>Matrix Chain Multiplication</h3>
+                    <p class="description">Multiply N random 4x4 matrices in sequence (common in scene graph traversal)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Count:
+                            <input type="number" id="matrix-chain-count" value="10000" min="100" step="1000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('matrixChain')">Run</button>
+                    <div class="results" id="results-matrix-chain" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mesh Processing -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">📐</span> Mesh Processing</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-transform">
+                    <h3>Vertex Transformation</h3>
+                    <p class="description">Transform all vertices by a 4x4 matrix (model-view-projection)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Vertices:
+                            <input type="number" id="transform-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('transform')">Run</button>
+                    <div class="results" id="results-transform" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-normals">
+                    <h3>Normal Calculation</h3>
+                    <p class="description">Calculate smooth vertex normals from mesh faces</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Vertices:
+                            <input type="number" id="normals-verts" value="50000" min="1000" step="5000">
+                        </label>
+                        <label>
+                            Triangles:
+                            <input type="number" id="normals-tris" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('normals')">Run</button>
+                    <div class="results" id="results-normals" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-bbox">
+                    <h3>Bounding Box</h3>
+                    <p class="description">Calculate axis-aligned bounding box for point cloud</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Points:
+                            <input type="number" id="bbox-count" value="500000" min="10000" step="50000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('bbox')">Run</button>
+                    <div class="results" id="results-bbox" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Spatial Queries -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">🎯</span> Spatial Queries</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-radius">
+                    <h3>Radius Search</h3>
+                    <p class="description">Find all points within a radius of a target point</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Points:
+                            <input type="number" id="radius-count" value="100000" min="1000" step="10000">
+                        </label>
+                        <label>
+                            Radius:
+                            <input type="number" id="radius-size" value="10" min="1" step="1">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('radius')">Run</button>
+                    <div class="results" id="results-radius" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-knn">
+                    <h3>K-Nearest Neighbors</h3>
+                    <p class="description">Find K closest points to a target (used in point cloud processing)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Points:
+                            <input type="number" id="knn-count" value="10000" min="100" step="1000">
+                        </label>
+                        <label>
+                            K:
+                            <input type="number" id="knn-k" value="50" min="1" step="10">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('knn')">Run</button>
+                    <div class="results" id="results-knn" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-raycast">
+                    <h3>Mesh Raycast</h3>
+                    <p class="description">Ray-triangle intersection test against mesh (picking, collision)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Triangles:
+                            <input type="number" id="raycast-tris" value="50000" min="1000" step="5000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('raycast')">Run</button>
+                    <div class="results" id="results-raycast" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Point Cloud -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">☁️</span> Point Cloud Processing</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-decimate">
+                    <h3>Voxel Decimation</h3>
+                    <p class="description">Reduce point cloud density via voxel grid downsampling</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Points:
+                            <input type="number" id="decimate-count" value="500000" min="10000" step="50000">
+                        </label>
+                        <label>
+                            Voxel Size:
+                            <input type="number" id="decimate-voxel" value="1" min="0.1" step="0.1">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('decimate')">Run</button>
+                    <div class="results" id="results-decimate" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Code Comparison -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">💻</span> Code Comparison</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card">
+                    <h3>Rust/WASM</h3>
+                    <div class="code-block">
+<pre><span class="keyword">pub fn</span> <span class="string">transform_vertices</span>(
+    vertices: &amp;[<span class="keyword">f32</span>],
+    matrix: &amp;[<span class="keyword">f32</span>]
+) -> Vec&lt;<span class="keyword">f32</span>&gt; {
+    <span class="keyword">let</span> vertex_count = vertices.len() / <span class="number">3</span>;
+    <span class="keyword">let mut</span> result = Vec::with_capacity(vertices.len());
+
+    <span class="keyword">for</span> i <span class="keyword">in</span> <span class="number">0</span>..vertex_count {
+        <span class="keyword">let</span> x = vertices[i * <span class="number">3</span>];
+        <span class="keyword">let</span> y = vertices[i * <span class="number">3</span> + <span class="number">1</span>];
+        <span class="keyword">let</span> z = vertices[i * <span class="number">3</span> + <span class="number">2</span>];
+        <span class="comment">// Apply 4x4 transformation</span>
+        result.push(m[<span class="number">0</span>] * x + m[<span class="number">4</span>] * y + ...);
+    }
+    result
+}</pre>
+                    </div>
+                </div>
+                <div class="benchmark-card">
+                    <h3>JavaScript</h3>
+                    <div class="code-block">
+<pre><span class="keyword">function</span> <span class="string">transformVertices</span>(vertices, matrix) {
+    <span class="keyword">const</span> vertexCount = vertices.length / <span class="number">3</span>;
+    <span class="keyword">const</span> result = <span class="keyword">new</span> Float32Array(vertices.length);
+
+    <span class="keyword">for</span> (<span class="keyword">let</span> i = <span class="number">0</span>; i &lt; vertexCount; i++) {
+        <span class="keyword">const</span> x = vertices[i * <span class="number">3</span>];
+        <span class="keyword">const</span> y = vertices[i * <span class="number">3</span> + <span class="number">1</span>];
+        <span class="keyword">const</span> z = vertices[i * <span class="number">3</span> + <span class="number">2</span>];
+        <span class="comment">// Apply 4x4 transformation</span>
+        result[i * <span class="number">3</span>] = m[<span class="number">0</span>] * x + m[<span class="number">4</span>] * y + ...;
+    }
+    <span class="keyword">return</span> result;
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Built with <a href="https://rustwasm.github.io/docs/wasm-pack/" target="_blank">wasm-pack</a> and Rust 🦀</p>
+        <p style="margin-top: 0.5rem;">Part of the <a href="#">APS Developer Tools</a> collection</p>
+    </footer>
+
+    <script src="js/benchmarks-js.js"></script>
+    <script type="module">
+        // Import WASM module
+        import init, * as wasm from './pkg/aps_wasm_demo.js';
+
+        let wasmReady = false;
+        let allResults = [];
+
+        // Initialize WASM
+        async function initWasm() {
+            try {
+                await init();
+                wasmReady = true;
+                console.log('WASM initialized successfully');
+                document.getElementById('summary-status').textContent = 'Ready';
+            } catch (e) {
+                console.error('WASM init failed:', e);
+                document.getElementById('summary-status').textContent = 'WASM Error';
+                document.getElementById('summary-status').style.color = '#f44';
+            }
+        }
+
+        initWasm();
+
+        // Benchmark runner
+        window.runBenchmark = async function(type) {
+            if (!wasmReady) {
+                alert('WASM not loaded yet. Please wait or rebuild.');
+                return;
+            }
+
+            const resultsDiv = document.getElementById(`results-${type === 'matrixChain' ? 'matrix-chain' : type}`);
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div class="running"><div class="spinner"></div> Running benchmark...</div>';
+
+            // Allow UI to update
+            await new Promise(r => setTimeout(r, 50));
+
+            let wasmTime, jsTime, result;
+
+            try {
+                switch (type) {
+                    case 'matrixChain': {
+                        const count = parseInt(document.getElementById('matrix-chain-count').value);
+                        
+                        const startWasm = performance.now();
+                        wasm.multiply_matrices_chain(count);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        multiplyMatricesChainJS(count);
+                        jsTime = performance.now() - startJs;
+                        
+                        result = { count };
+                        break;
+                    }
+
+                    case 'transform': {
+                        const count = parseInt(document.getElementById('transform-count').value);
+                        const vertices = generateRandomPointsJS(count, 100);
+                        const matrix = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 10,20,30,1]);
+
+                        const startWasm = performance.now();
+                        wasm.transform_vertices(vertices, matrix);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        transformVerticesJS(vertices, matrix);
+                        jsTime = performance.now() - startJs;
+
+                        result = { vertices: count };
+                        break;
+                    }
+
+                    case 'normals': {
+                        const verts = parseInt(document.getElementById('normals-verts').value);
+                        const tris = parseInt(document.getElementById('normals-tris').value);
+                        const mesh = generateRandomMeshJS(verts, tris, 100);
+
+                        const startWasm = performance.now();
+                        wasm.calculate_normals(mesh.vertices, mesh.indices);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        calculateNormalsJS(mesh.vertices, mesh.indices);
+                        jsTime = performance.now() - startJs;
+
+                        result = { vertices: verts, triangles: tris };
+                        break;
+                    }
+
+                    case 'bbox': {
+                        const count = parseInt(document.getElementById('bbox-count').value);
+                        const points = generateRandomPointsJS(count, 100);
+
+                        const startWasm = performance.now();
+                        wasm.calculate_bounding_box(points);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        calculateBoundingBoxJS(points);
+                        jsTime = performance.now() - startJs;
+
+                        result = { points: count };
+                        break;
+                    }
+
+                    case 'radius': {
+                        const count = parseInt(document.getElementById('radius-count').value);
+                        const radius = parseFloat(document.getElementById('radius-size').value);
+                        const points = generateRandomPointsJS(count, 100);
+
+                        const startWasm = performance.now();
+                        const wasmResult = wasm.find_points_in_radius(points, 0, 0, 0, radius);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        const jsResult = findPointsInRadiusJS(points, 0, 0, 0, radius);
+                        jsTime = performance.now() - startJs;
+
+                        result = { points: count, found: wasmResult.length };
+                        break;
+                    }
+
+                    case 'knn': {
+                        const count = parseInt(document.getElementById('knn-count').value);
+                        const k = parseInt(document.getElementById('knn-k').value);
+                        const points = generateRandomPointsJS(count, 100);
+
+                        const startWasm = performance.now();
+                        wasm.find_k_nearest(points, 0, 0, 0, k);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        findKNearestJS(points, 0, 0, 0, k);
+                        jsTime = performance.now() - startJs;
+
+                        result = { points: count, k };
+                        break;
+                    }
+
+                    case 'raycast': {
+                        const tris = parseInt(document.getElementById('raycast-tris').value);
+                        const mesh = generateRandomMeshJS(tris * 3, tris, 100);
+                        const rayOrigin = new Float32Array([0, 0, -50]);
+                        const rayDir = new Float32Array([0, 0, 1]);
+
+                        const startWasm = performance.now();
+                        const wasmHits = wasm.raycast_mesh(mesh.vertices, mesh.indices, rayOrigin, rayDir);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        const jsHits = raycastMeshJS(mesh.vertices, mesh.indices, rayOrigin, rayDir);
+                        jsTime = performance.now() - startJs;
+
+                        result = { triangles: tris, hits: Math.floor(wasmHits.length / 2) };
+                        break;
+                    }
+
+                    case 'decimate': {
+                        const count = parseInt(document.getElementById('decimate-count').value);
+                        const voxel = parseFloat(document.getElementById('decimate-voxel').value);
+                        const points = generateRandomPointsJS(count, 100);
+
+                        const startWasm = performance.now();
+                        const wasmOut = wasm.decimate_point_cloud(points, voxel);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        const jsOut = decimatePointCloudJS(points, voxel);
+                        jsTime = performance.now() - startJs;
+
+                        result = { 
+                            inputPoints: count, 
+                            outputPoints: Math.floor(wasmOut.length / 3) 
+                        };
+                        break;
+                    }
+                }
+
+                const speedup = jsTime / wasmTime;
+                allResults.push({ type, wasmTime, jsTime, speedup });
+                updateSummary();
+
+                resultsDiv.innerHTML = `
+                    <div class="result-row">
+                        <span class="result-label"><span class="dot wasm"></span>WASM</span>
+                        <span class="result-value wasm">${wasmTime.toFixed(2)} ms</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label"><span class="dot js"></span>JavaScript</span>
+                        <span class="result-value js">${jsTime.toFixed(2)} ms</span>
+                    </div>
+                    <div class="speedup">
+                        WASM is <strong>${speedup.toFixed(1)}×</strong> faster
+                    </div>
+                    <div class="bar-chart">
+                        <div class="bar wasm" style="height: ${Math.min(100, (1/speedup) * 100)}%">
+                            <span class="bar-label">WASM</span>
+                        </div>
+                        <div class="bar js" style="height: 100%">
+                            <span class="bar-label">JS</span>
+                        </div>
+                    </div>
+                `;
+
+            } catch (e) {
+                resultsDiv.innerHTML = `<div style="color: #f44;">Error: ${e.message}</div>`;
+                console.error(e);
+            }
+        };
+
+        function updateSummary() {
+            if (allResults.length === 0) return;
+            
+            const avgSpeedup = allResults.reduce((s, r) => s + r.speedup, 0) / allResults.length;
+            const maxSpeedup = Math.max(...allResults.map(r => r.speedup));
+            
+            document.getElementById('summary-avg').textContent = `${avgSpeedup.toFixed(1)}×`;
+            document.getElementById('summary-max').textContent = `${maxSpeedup.toFixed(1)}×`;
+            document.getElementById('summary-tests').textContent = allResults.length;
+        }
+
+        window.runAllBenchmarks = async function() {
+            const btn = document.getElementById('run-all-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Running...';
+            document.getElementById('summary-status').textContent = 'Running...';
+            
+            allResults = [];
+            
+            const benchmarks = ['matrixChain', 'transform', 'normals', 'bbox', 'radius', 'knn', 'raycast', 'decimate'];
+            
+            for (const bench of benchmarks) {
+                await window.runBenchmark(bench);
+                await new Promise(r => setTimeout(r, 100));
+            }
+            
+            btn.disabled = false;
+            btn.innerHTML = '▶ Run All Benchmarks';
+            document.getElementById('summary-status').textContent = 'Complete';
+        };
+    </script>
+</body>
+</html>
+
