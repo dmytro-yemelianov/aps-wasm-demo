@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WASM vs JavaScript - 3D Performance Benchmark</title>
+    <title>WASM vs JavaScript - Performance Benchmark</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -23,597 +23,462 @@
         }
         
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'JetBrains Mono', monospace; background: var(--bg-primary); color: var(--text-primary); font-size: 12px; line-height: 1.4; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0.75rem; }
         
-        body {
-            font-family: 'JetBrains Mono', monospace;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            font-size: 13px;
-            line-height: 1.5;
-        }
-        
-        .container { max-width: 1400px; margin: 0 auto; padding: 1rem; }
-        
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1rem 0;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 1rem;
-        }
-        
-        .title { display: flex; align-items: center; gap: 0.75rem; }
-        .title h1 { font-size: 1.25rem; font-weight: 600; }
-        
-        .legend { display: flex; gap: 1.5rem; align-items: center; }
-        .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--text-secondary); }
-        
-        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; }
+        .title { display: flex; align-items: center; gap: 0.5rem; }
+        .title h1 { font-size: 1rem; font-weight: 600; }
+        .legend { display: flex; gap: 1rem; align-items: center; font-size: 0.7rem; color: var(--text-secondary); }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
         .dot.wasm { background: var(--accent-wasm); }
         .dot.js { background: var(--accent-js); }
         
-        .summary-bar {
-            display: flex;
-            gap: 2rem;
-            padding: 0.75rem 1rem;
+        /* Controls Bar */
+        .controls-bar {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 1rem;
+            padding: 0.5rem 0.75rem;
             background: var(--bg-secondary);
             border: 1px solid var(--border);
-            border-radius: 6px;
-            margin-bottom: 1rem;
+            border-radius: 4px;
+            margin-bottom: 0.75rem;
             align-items: center;
         }
+        .stats { display: flex; gap: 1.5rem; }
+        .stat { display: flex; align-items: baseline; gap: 0.25rem; }
+        .stat-value { font-size: 1.1rem; font-weight: 600; color: var(--accent-green); }
+        .stat-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; }
         
-        .summary-stat { display: flex; align-items: baseline; gap: 0.5rem; }
-        .summary-stat .value { font-size: 1.5rem; font-weight: 600; color: var(--accent-green); }
-        .summary-stat .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
-        
-        .btn {
-            padding: 0.5rem 1rem;
-            border: none;
-            border-radius: 4px;
+        .magnitude-selector { display: flex; align-items: center; gap: 0.5rem; }
+        .magnitude-selector label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; }
+        .magnitude-btn {
+            padding: 0.2rem 0.5rem;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
             font-family: inherit;
-            font-size: 0.75rem;
-            font-weight: 500;
+            font-size: 0.7rem;
+            border-radius: 3px;
             cursor: pointer;
-            transition: all 0.15s;
         }
+        .magnitude-btn.active { background: var(--accent-wasm); color: white; border-color: var(--accent-wasm); }
+        .magnitude-btn:hover:not(.active) { background: var(--bg-primary); }
+        
+        .btn { padding: 0.4rem 0.75rem; border: none; border-radius: 3px; font-family: inherit; font-size: 0.7rem; font-weight: 500; cursor: pointer; }
         .btn-primary { background: var(--accent-wasm); color: white; }
         .btn-primary:hover { background: #6d28d9; }
-        .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.7rem; }
+        .btn-sm { padding: 0.15rem 0.35rem; font-size: 0.65rem; }
         .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); }
         .btn-ghost:hover { background: var(--bg-tertiary); color: var(--text-primary); }
-        .btn-scale { background: var(--accent-blue); color: white; font-size: 0.65rem; padding: 0.2rem 0.4rem; }
-        .btn-scale:hover { background: #2563eb; }
         
-        .benchmark-group { margin-bottom: 1.5rem; }
-        .group-header {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 0;
-            color: var(--text-secondary);
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 0.5rem;
-        }
-        .group-header .icon { font-size: 1rem; }
+        /* Benchmark Grid */
+        .benchmark-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
         
-        .benchmark-table { width: 100%; border-collapse: collapse; }
-        .benchmark-table th {
-            text-align: left;
-            padding: 0.5rem;
-            font-size: 0.65rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            border-bottom: 1px solid var(--border);
-        }
-        .benchmark-table td {
-            padding: 0.5rem;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
-        }
-        .benchmark-table tr:hover { background: var(--bg-secondary); }
+        .group-title { grid-column: 1 / -1; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 0.5rem 0 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+        .group-title .icon { font-size: 0.9rem; }
         
-        .benchmark-name { font-weight: 500; color: var(--text-primary); }
-        .benchmark-desc { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.125rem; }
-        
-        .param-input {
-            width: 70px;
-            padding: 0.25rem 0.5rem;
-            background: var(--bg-tertiary);
+        .benchmark-card {
+            background: var(--bg-secondary);
             border: 1px solid var(--border);
-            border-radius: 3px;
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.75rem;
+            border-radius: 4px;
+            padding: 0.5rem;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.25rem;
         }
-        .param-input:focus { outline: none; border-color: var(--accent-wasm); }
+        .benchmark-card:hover { border-color: var(--accent-wasm); }
         
-        .result-cell { text-align: right; font-variant-numeric: tabular-nums; }
-        .result-wasm { color: var(--accent-wasm); font-weight: 500; }
-        .result-js { color: var(--accent-js); font-weight: 500; }
+        .card-header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.25rem; }
+        .card-name { font-weight: 500; font-size: 0.75rem; }
+        .card-desc { font-size: 0.6rem; color: var(--text-muted); }
+        .card-actions { display: flex; gap: 0.2rem; }
         
-        .speedup { font-weight: 600; padding: 0.125rem 0.375rem; border-radius: 3px; font-size: 0.8rem; }
+        .card-results { display: flex; gap: 0.75rem; align-items: center; font-size: 0.7rem; }
+        .result { display: flex; flex-direction: column; align-items: flex-end; }
+        .result-label { font-size: 0.55rem; color: var(--text-muted); text-transform: uppercase; }
+        .result-value { font-weight: 500; }
+        .result-value.wasm { color: var(--accent-wasm); }
+        .result-value.js { color: var(--accent-js); }
+        
+        .speedup { font-weight: 600; padding: 0.1rem 0.3rem; border-radius: 2px; font-size: 0.7rem; }
         .speedup.fast { color: var(--accent-green); background: rgba(16, 185, 129, 0.15); }
         .speedup.slow { color: #ef4444; background: rgba(239, 68, 68, 0.15); }
         
-        .mini-chart { display: flex; align-items: flex-end; gap: 2px; height: 24px; width: 50px; }
-        .mini-bar { flex: 1; border-radius: 2px 2px 0 0; transition: height 0.3s ease; }
+        .mini-chart { display: flex; align-items: flex-end; gap: 1px; height: 20px; width: 36px; }
+        .mini-bar { flex: 1; border-radius: 1px 1px 0 0; min-height: 2px; }
         .mini-bar.wasm { background: var(--accent-wasm); }
         .mini-bar.js { background: var(--accent-js); }
         
-        .actions { display: flex; gap: 0.25rem; }
+        .param-input { width: 55px; padding: 0.15rem 0.3rem; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 2px; color: var(--text-primary); font-family: inherit; font-size: 0.65rem; }
+        .param-input:focus { outline: none; border-color: var(--accent-wasm); }
         
         /* Modal */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.8);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-        }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; }
         .modal-overlay.active { display: flex; }
-        
-        .modal {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            width: 90%;
-            max-width: 900px;
-            max-height: 90vh;
-            overflow: auto;
-        }
-        
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1rem;
-            border-bottom: 1px solid var(--border);
-        }
-        .modal-header h2 { font-size: 1rem; }
-        .modal-close {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 1.5rem;
-            cursor: pointer;
-            line-height: 1;
-        }
+        .modal { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 6px; width: 95%; max-width: 800px; max-height: 90vh; overflow: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+        .modal-header h2 { font-size: 0.9rem; }
+        .modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer; line-height: 1; }
         .modal-close:hover { color: var(--text-primary); }
-        
         .modal-body { padding: 1rem; }
         
-        /* Scale Chart */
-        .scale-chart-container { margin-bottom: 1.5rem; }
-        .scale-chart-title { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.5rem; }
+        /* 2D Line Chart */
+        .line-chart-container { margin-bottom: 1rem; }
+        .line-chart-title { font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 1rem; }
+        .line-chart { background: var(--bg-tertiary); border-radius: 4px; padding: 0.5rem; }
+        .line-chart svg { width: 100%; height: 180px; }
+        .chart-grid { stroke: var(--border); stroke-width: 0.5; }
+        .chart-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .chart-line.wasm { stroke: var(--accent-wasm); }
+        .chart-line.js { stroke: var(--accent-js); }
+        .chart-point { r: 4; }
+        .chart-point.wasm { fill: var(--accent-wasm); }
+        .chart-point.js { fill: var(--accent-js); }
+        .chart-label { font-size: 9px; fill: var(--text-muted); }
+        .chart-value { font-size: 8px; fill: var(--text-secondary); }
         
-        .scale-chart {
-            display: flex;
-            align-items: flex-end;
-            gap: 1rem;
-            height: 200px;
-            padding: 1rem;
-            background: var(--bg-tertiary);
-            border-radius: 6px;
-        }
+        .results-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+        .results-table th, .results-table td { padding: 0.4rem 0.5rem; text-align: right; border-bottom: 1px solid var(--border); }
+        .results-table th { color: var(--text-muted); font-weight: 500; font-size: 0.6rem; text-transform: uppercase; }
+        .results-table th:first-child, .results-table td:first-child { text-align: left; }
         
-        .scale-bar-group {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            height: 100%;
-        }
-        
-        .scale-bars {
-            display: flex;
-            gap: 4px;
-            align-items: flex-end;
-            flex: 1;
-            width: 100%;
-        }
-        
-        .scale-bar {
-            flex: 1;
-            border-radius: 3px 3px 0 0;
-            transition: height 0.3s ease;
-            position: relative;
-            min-height: 2px;
-        }
-        .scale-bar.wasm { background: var(--accent-wasm); }
-        .scale-bar.js { background: var(--accent-js); }
-        
-        .scale-bar-value {
-            position: absolute;
-            top: -20px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 0.6rem;
-            color: var(--text-secondary);
-            white-space: nowrap;
-        }
-        
-        .scale-label {
-            margin-top: 0.5rem;
-            font-size: 0.7rem;
-            color: var(--text-muted);
-        }
-        
-        .scale-results-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.75rem;
-        }
-        .scale-results-table th, .scale-results-table td {
-            padding: 0.5rem;
-            text-align: right;
-            border-bottom: 1px solid var(--border);
-        }
-        .scale-results-table th { color: var(--text-muted); font-weight: 500; }
-        .scale-results-table th:first-child, .scale-results-table td:first-child { text-align: left; }
-        
-        .running-indicator {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            padding: 2rem;
-            color: var(--text-secondary);
-        }
-        .spinner {
-            width: 20px; height: 20px;
-            border: 2px solid var(--border);
-            border-top-color: var(--accent-wasm);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
+        .running-indicator { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 2rem; color: var(--text-secondary); }
+        .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent-wasm); border-radius: 50%; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
         
-        footer {
-            margin-top: 2rem;
-            padding: 1rem 0;
-            border-top: 1px solid var(--border);
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.7rem;
-        }
+        footer { margin-top: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--border); text-align: center; color: var(--text-muted); font-size: 0.6rem; }
         footer a { color: var(--accent-wasm); text-decoration: none; }
-        footer a:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <div class="title">
-                <span style="font-size: 1.5rem;">⚡</span>
-                <h1>WASM vs JS Performance</h1>
-            </div>
-            <div class="legend">
-                <div class="legend-item"><span class="dot wasm"></span> Rust/WASM</div>
-                <div class="legend-item"><span class="dot js"></span> JavaScript</div>
-            </div>
+            <div class="title"><span style="font-size: 1.25rem;">⚡</span><h1>WASM vs JS Performance</h1></div>
+            <div class="legend"><span><span class="dot wasm"></span>WASM</span><span><span class="dot js"></span>JS</span></div>
         </header>
 
-        <div class="summary-bar">
-            <div class="summary-stat">
-                <span class="value" id="summary-avg">—</span>
-                <span class="label">Avg</span>
+        <div class="controls-bar">
+            <div class="stats">
+                <div class="stat"><span class="stat-value" id="summary-avg">—</span><span class="stat-label">Avg</span></div>
+                <div class="stat"><span class="stat-value" id="summary-max">—</span><span class="stat-label">Max</span></div>
+                <div class="stat"><span class="stat-value" id="summary-tests">0</span><span class="stat-label">Tests</span></div>
             </div>
-            <div class="summary-stat">
-                <span class="value" id="summary-max">—</span>
-                <span class="label">Max</span>
+            <div class="magnitude-selector">
+                <label>Magnitude:</label>
+                <button class="magnitude-btn active" data-mag="3" onclick="setMagnitude(3)">10³</button>
+                <button class="magnitude-btn" data-mag="4" onclick="setMagnitude(4)">10⁴</button>
+                <button class="magnitude-btn" data-mag="5" onclick="setMagnitude(5)">10⁵</button>
+                <button class="magnitude-btn" data-mag="6" onclick="setMagnitude(6)">10⁶</button>
             </div>
-            <div class="summary-stat">
-                <span class="value" id="summary-tests">0</span>
-                <span class="label">Tests</span>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-primary" onclick="runAllBenchmarks()">▶ Run All</button>
+                <button class="btn btn-ghost" onclick="runAllScaleTests()">📈 Scale All</button>
             </div>
-            <div style="flex: 1;"></div>
-            <button class="btn btn-primary" id="run-all-btn" onclick="runAllBenchmarks()">▶ Run All</button>
         </div>
 
-        <!-- Matrix Operations -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">🔢</span> Matrix Operations</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="matrixChain" data-scales="1000,10000,100000,1000000">
-                        <td><div class="benchmark-name">Matrix Chain</div><div class="benchmark-desc">N×4x4 multiplications</div></td>
-                        <td><input type="number" class="param-input" id="matrix-chain-count" value="10000"></td>
-                        <td><div class="mini-chart" id="chart-matrixChain"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-matrixChain">—</td>
-                        <td class="result-cell result-js" id="js-matrixChain">—</td>
-                        <td class="result-cell" id="speedup-matrixChain">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('matrixChain')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('matrixChain')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <div class="benchmark-grid">
+            <!-- 3D Computation -->
+            <div class="group-title"><span class="icon">🔢</span> 3D Computation</div>
+            
+            <div class="benchmark-card" data-benchmark="matrixChain" data-scales="1000,10000,100000,1000000">
+                <div class="card-header">
+                    <div><div class="card-name">Matrix Chain</div><div class="card-desc">N × 4x4 multiplications</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('matrixChain')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('matrixChain')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-matrixChain-n" value="10000">
+                    <div class="mini-chart" id="chart-matrixChain"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-matrixChain">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-matrixChain">—</span></div>
+                    <span id="speedup-matrixChain">—</span>
+                </div>
+            </div>
+            
+            <div class="benchmark-card" data-benchmark="transform" data-scales="1000,10000,100000,1000000">
+                <div class="card-header">
+                    <div><div class="card-name">Vertex Transform</div><div class="card-desc">Matrix × vertices</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('transform')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('transform')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-transform-n" value="500000">
+                    <div class="mini-chart" id="chart-transform"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-transform">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-transform">—</span></div>
+                    <span id="speedup-transform">—</span>
+                </div>
+            </div>
+            
+            <div class="benchmark-card" data-benchmark="normals" data-scales='[{"v":1000,"t":2000},{"v":5000,"t":10000},{"v":25000,"t":50000},{"v":50000,"t":100000}]'>
+                <div class="card-header">
+                    <div><div class="card-name">Normal Calc</div><div class="card-desc">Smooth normals</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('normals')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('normals')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-normals-v" value="50000" style="width:45px">
+                    <input type="number" class="param-input" id="p-normals-t" value="100000" style="width:50px">
+                    <div class="mini-chart" id="chart-normals"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-normals">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-normals">—</span></div>
+                    <span id="speedup-normals">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="bbox" data-scales="1000,10000,100000,1000000">
+                <div class="card-header">
+                    <div><div class="card-name">Bounding Box</div><div class="card-desc">AABB calculation</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('bbox')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('bbox')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-bbox-n" value="500000">
+                    <div class="mini-chart" id="chart-bbox"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-bbox">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-bbox">—</span></div>
+                    <span id="speedup-bbox">—</span>
+                </div>
+            </div>
+
+            <!-- Spatial Queries -->
+            <div class="group-title"><span class="icon">🎯</span> Spatial Queries</div>
+            
+            <div class="benchmark-card" data-benchmark="radius" data-scales='[{"n":1000,"r":5},{"n":10000,"r":8},{"n":100000,"r":10},{"n":500000,"r":15}]'>
+                <div class="card-header">
+                    <div><div class="card-name">Radius Search</div><div class="card-desc">Points in distance</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('radius')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('radius')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-radius-n" value="100000" style="width:50px">
+                    <input type="number" class="param-input" id="p-radius-r" value="10" style="width:30px">
+                    <div class="mini-chart" id="chart-radius"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-radius">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-radius">—</span></div>
+                    <span id="speedup-radius">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="knn" data-scales='[{"n":1000,"k":10},{"n":5000,"k":25},{"n":10000,"k":50},{"n":20000,"k":100}]'>
+                <div class="card-header">
+                    <div><div class="card-name">K-Nearest</div><div class="card-desc">Find K closest</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('knn')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('knn')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-knn-n" value="10000" style="width:50px">
+                    <input type="number" class="param-input" id="p-knn-k" value="50" style="width:30px">
+                    <div class="mini-chart" id="chart-knn"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-knn">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-knn">—</span></div>
+                    <span id="speedup-knn">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="raycast" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Raycast</div><div class="card-desc">Ray-mesh intersection</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('raycast')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('raycast')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-raycast-n" value="50000">
+                    <div class="mini-chart" id="chart-raycast"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-raycast">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-raycast">—</span></div>
+                    <span id="speedup-raycast">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="decimate" data-scales='[{"n":10000,"voxel":0.5},{"n":100000,"voxel":1},{"n":500000,"voxel":1.5},{"n":1000000,"voxel":2}]'>
+                <div class="card-header">
+                    <div><div class="card-name">Voxel Decimate</div><div class="card-desc">Point cloud downsample</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('decimate')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('decimate')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-decimate-n" value="500000" style="width:55px">
+                    <input type="number" class="param-input" id="p-decimate-voxel" value="1" style="width:30px">
+                    <div class="mini-chart" id="chart-decimate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-decimate">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-decimate">—</span></div>
+                    <span id="speedup-decimate">—</span>
+                </div>
+            </div>
+
+            <!-- JSON Processing -->
+            <div class="group-title"><span class="icon">📦</span> JSON Processing</div>
+            
+            <div class="benchmark-card" data-benchmark="jsonParse" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Parse + Filter</div><div class="card-desc">JSON category filter</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonParse')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('jsonParse')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-jsonParse-n" value="50000">
+                    <div class="mini-chart" id="chart-jsonParse"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-jsonParse">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-jsonParse">—</span></div>
+                    <span id="speedup-jsonParse">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="jsonSearch" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Text Search</div><div class="card-desc">Name matching</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonSearch')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('jsonSearch')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-jsonSearch-n" value="100000">
+                    <div class="mini-chart" id="chart-jsonSearch"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-jsonSearch">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-jsonSearch">—</span></div>
+                    <span id="speedup-jsonSearch">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="jsonAggregate" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Aggregate</div><div class="card-desc">Group + sum</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonAggregate')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('jsonAggregate')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-jsonAggregate-n" value="100000">
+                    <div class="mini-chart" id="chart-jsonAggregate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-jsonAggregate">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-jsonAggregate">—</span></div>
+                    <span id="speedup-jsonAggregate">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="jsonComplex" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Complex Query</div><div class="card-desc">Filter + sort + top</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonComplex')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('jsonComplex')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-jsonComplex-n" value="100000">
+                    <div class="mini-chart" id="chart-jsonComplex"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-jsonComplex">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-jsonComplex">—</span></div>
+                    <span id="speedup-jsonComplex">—</span>
+                </div>
+            </div>
+
+            <!-- Advanced -->
+            <div class="group-title"><span class="icon">🔬</span> Advanced Processing</div>
+            
+            <div class="benchmark-card" data-benchmark="multiSort" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Multi-Sort</div><div class="card-desc">3-level hierarchical</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('multiSort')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('multiSort')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-multiSort-n" value="100000">
+                    <div class="mini-chart" id="chart-multiSort"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-multiSort">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-multiSort">—</span></div>
+                    <span id="speedup-multiSort">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="fuzzySearch" data-scales="100,500,1000,5000">
+                <div class="card-header">
+                    <div><div class="card-name">Fuzzy Search</div><div class="card-desc">Levenshtein match</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('fuzzySearch')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('fuzzySearch')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-fuzzySearch-n" value="10000">
+                    <div class="mini-chart" id="chart-fuzzySearch"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-fuzzySearch">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-fuzzySearch">—</span></div>
+                    <span id="speedup-fuzzySearch">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="fuzzyAlign" data-scales="100,250,500,1000">
+                <div class="card-header">
+                    <div><div class="card-name">Fuzzy Align</div><div class="card-desc">Name similarity</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('fuzzyAlign')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('fuzzyAlign')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-fuzzyAlign-n" value="1000">
+                    <div class="mini-chart" id="chart-fuzzyAlign"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-fuzzyAlign">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-fuzzyAlign">—</span></div>
+                    <span id="speedup-fuzzyAlign">—</span>
+                </div>
+            </div>
+
+            <div class="benchmark-card" data-benchmark="pivotAggregate" data-scales="1000,10000,50000,100000">
+                <div class="card-header">
+                    <div><div class="card-name">Pivot Aggregate</div><div class="card-desc">Multi-group sum</div></div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm btn-ghost" onclick="runBenchmark('pivotAggregate')">Run</button>
+                        <button class="btn btn-sm btn-ghost" onclick="runScaleTest('pivotAggregate')">📈</button>
+                    </div>
+                </div>
+                <div class="card-results">
+                    <input type="number" class="param-input" id="p-pivotAggregate-n" value="100000">
+                    <div class="mini-chart" id="chart-pivotAggregate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div>
+                    <div class="result"><span class="result-label">WASM</span><span class="result-value wasm" id="wasm-pivotAggregate">—</span></div>
+                    <div class="result"><span class="result-label">JS</span><span class="result-value js" id="js-pivotAggregate">—</span></div>
+                    <span id="speedup-pivotAggregate">—</span>
+                </div>
+            </div>
         </div>
 
-        <!-- Mesh Processing -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">📐</span> Mesh Processing</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="transform" data-scales="1000,10000,100000,1000000">
-                        <td><div class="benchmark-name">Vertex Transform</div><div class="benchmark-desc">4x4 matrix × vertices</div></td>
-                        <td><input type="number" class="param-input" id="transform-count" value="500000"></td>
-                        <td><div class="mini-chart" id="chart-transform"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-transform">—</td>
-                        <td class="result-cell result-js" id="js-transform">—</td>
-                        <td class="result-cell" id="speedup-transform">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('transform')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('transform')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="normals" data-scales='[{"v":1000,"t":2000},{"v":5000,"t":10000},{"v":25000,"t":50000},{"v":50000,"t":100000}]'>
-                        <td><div class="benchmark-name">Normal Calc</div><div class="benchmark-desc">Smooth normals</div></td>
-                        <td><input type="number" class="param-input" id="normals-verts" value="50000" style="width:50px"><input type="number" class="param-input" id="normals-tris" value="100000" style="width:55px"></td>
-                        <td><div class="mini-chart" id="chart-normals"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-normals">—</td>
-                        <td class="result-cell result-js" id="js-normals">—</td>
-                        <td class="result-cell" id="speedup-normals">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('normals')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('normals')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="bbox" data-scales="1000,10000,100000,1000000">
-                        <td><div class="benchmark-name">Bounding Box</div><div class="benchmark-desc">AABB calculation</div></td>
-                        <td><input type="number" class="param-input" id="bbox-count" value="500000"></td>
-                        <td><div class="mini-chart" id="chart-bbox"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-bbox">—</td>
-                        <td class="result-cell result-js" id="js-bbox">—</td>
-                        <td class="result-cell" id="speedup-bbox">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('bbox')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('bbox')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Spatial Queries -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">🎯</span> Spatial Queries</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="radius" data-scales='[{"n":1000,"r":5},{"n":10000,"r":8},{"n":100000,"r":10},{"n":500000,"r":15}]'>
-                        <td><div class="benchmark-name">Radius Search</div><div class="benchmark-desc">Points in distance</div></td>
-                        <td><input type="number" class="param-input" id="radius-count" value="100000" style="width:55px"><input type="number" class="param-input" id="radius-size" value="10" style="width:35px"></td>
-                        <td><div class="mini-chart" id="chart-radius"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-radius">—</td>
-                        <td class="result-cell result-js" id="js-radius">—</td>
-                        <td class="result-cell" id="speedup-radius">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('radius')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('radius')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="knn" data-scales='[{"n":1000,"k":10},{"n":5000,"k":25},{"n":10000,"k":50},{"n":20000,"k":100}]'>
-                        <td><div class="benchmark-name">K-Nearest</div><div class="benchmark-desc">Find K closest</div></td>
-                        <td><input type="number" class="param-input" id="knn-count" value="10000" style="width:55px"><input type="number" class="param-input" id="knn-k" value="50" style="width:35px"></td>
-                        <td><div class="mini-chart" id="chart-knn"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-knn">—</td>
-                        <td class="result-cell result-js" id="js-knn">—</td>
-                        <td class="result-cell" id="speedup-knn">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('knn')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('knn')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="raycast" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Raycast</div><div class="benchmark-desc">Ray-mesh test</div></td>
-                        <td><input type="number" class="param-input" id="raycast-tris" value="50000"></td>
-                        <td><div class="mini-chart" id="chart-raycast"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-raycast">—</td>
-                        <td class="result-cell result-js" id="js-raycast">—</td>
-                        <td class="result-cell" id="speedup-raycast">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('raycast')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('raycast')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Point Cloud -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">☁️</span> Point Cloud</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="decimate" data-scales='[{"n":10000,"voxel":0.5},{"n":100000,"voxel":1},{"n":500000,"voxel":1.5},{"n":1000000,"voxel":2}]'>
-                        <td><div class="benchmark-name">Voxel Decimate</div><div class="benchmark-desc">Grid downsample</div></td>
-                        <td><input type="number" class="param-input" id="decimate-count" value="500000" style="width:60px"><input type="number" class="param-input" id="decimate-voxel" value="1" style="width:35px"></td>
-                        <td><div class="mini-chart" id="chart-decimate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-decimate">—</td>
-                        <td class="result-cell result-js" id="js-decimate">—</td>
-                        <td class="result-cell" id="speedup-decimate">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('decimate')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('decimate')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- JSON Processing -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">📦</span> JSON Processing</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="jsonParse" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Parse+Filter</div><div class="benchmark-desc">JSON category filter</div></td>
-                        <td><input type="number" class="param-input" id="json-parse-count" value="50000"></td>
-                        <td><div class="mini-chart" id="chart-jsonParse"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-jsonParse">—</td>
-                        <td class="result-cell result-js" id="js-jsonParse">—</td>
-                        <td class="result-cell" id="speedup-jsonParse">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonParse')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('jsonParse')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="jsonSearch" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Text Search</div><div class="benchmark-desc">Name matching</div></td>
-                        <td><input type="number" class="param-input" id="json-search-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-jsonSearch"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-jsonSearch">—</td>
-                        <td class="result-cell result-js" id="js-jsonSearch">—</td>
-                        <td class="result-cell" id="speedup-jsonSearch">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonSearch')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('jsonSearch')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="jsonAggregate" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Aggregate</div><div class="benchmark-desc">Group + sum</div></td>
-                        <td><input type="number" class="param-input" id="json-aggregate-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-jsonAggregate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-jsonAggregate">—</td>
-                        <td class="result-cell result-js" id="js-jsonAggregate">—</td>
-                        <td class="result-cell" id="speedup-jsonAggregate">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonAggregate')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('jsonAggregate')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="jsonComplex" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Complex Query</div><div class="benchmark-desc">Filter+sort+top</div></td>
-                        <td><input type="number" class="param-input" id="json-complex-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-jsonComplex"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-jsonComplex">—</td>
-                        <td class="result-cell result-js" id="js-jsonComplex">—</td>
-                        <td class="result-cell" id="speedup-jsonComplex">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('jsonComplex')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('jsonComplex')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Advanced -->
-        <div class="benchmark-group">
-            <div class="group-header"><span class="icon">🔬</span> Advanced Processing</div>
-            <table class="benchmark-table">
-                <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
-                <tbody>
-                    <tr data-benchmark="multiSort" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Multi-Sort</div><div class="benchmark-desc">3-level sort</div></td>
-                        <td><input type="number" class="param-input" id="multi-sort-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-multiSort"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-multiSort">—</td>
-                        <td class="result-cell result-js" id="js-multiSort">—</td>
-                        <td class="result-cell" id="speedup-multiSort">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('multiSort')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('multiSort')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="multiFilter" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Multi-Filter</div><div class="benchmark-desc">Complex conditions</div></td>
-                        <td><input type="number" class="param-input" id="multi-filter-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-multiFilter"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-multiFilter">—</td>
-                        <td class="result-cell result-js" id="js-multiFilter">—</td>
-                        <td class="result-cell" id="speedup-multiFilter">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('multiFilter')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('multiFilter')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="compareSets" data-scales="1000,10000,25000,50000">
-                        <td><div class="benchmark-name">Set Compare</div><div class="benchmark-desc">Diff detection</div></td>
-                        <td><input type="number" class="param-input" id="compare-sets-count" value="50000"></td>
-                        <td><div class="mini-chart" id="chart-compareSets"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-compareSets">—</td>
-                        <td class="result-cell result-js" id="js-compareSets">—</td>
-                        <td class="result-cell" id="speedup-compareSets">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('compareSets')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('compareSets')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="fuzzySearch" data-scales="100,500,1000,5000">
-                        <td><div class="benchmark-name">Fuzzy Search</div><div class="benchmark-desc">Levenshtein</div></td>
-                        <td><input type="number" class="param-input" id="fuzzy-search-count" value="10000"></td>
-                        <td><div class="mini-chart" id="chart-fuzzySearch"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-fuzzySearch">—</td>
-                        <td class="result-cell result-js" id="js-fuzzySearch">—</td>
-                        <td class="result-cell" id="speedup-fuzzySearch">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('fuzzySearch')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('fuzzySearch')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="fuzzyAlign" data-scales="100,250,500,1000">
-                        <td><div class="benchmark-name">Fuzzy Align</div><div class="benchmark-desc">Name similarity</div></td>
-                        <td><input type="number" class="param-input" id="fuzzy-align-count" value="1000"></td>
-                        <td><div class="mini-chart" id="chart-fuzzyAlign"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-fuzzyAlign">—</td>
-                        <td class="result-cell result-js" id="js-fuzzyAlign">—</td>
-                        <td class="result-cell" id="speedup-fuzzyAlign">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('fuzzyAlign')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('fuzzyAlign')">📈</button>
-                        </td>
-                    </tr>
-                    <tr data-benchmark="pivotAggregate" data-scales="1000,10000,50000,100000">
-                        <td><div class="benchmark-name">Pivot Agg</div><div class="benchmark-desc">Multi-group sum</div></td>
-                        <td><input type="number" class="param-input" id="pivot-aggregate-count" value="100000"></td>
-                        <td><div class="mini-chart" id="chart-pivotAggregate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
-                        <td class="result-cell result-wasm" id="wasm-pivotAggregate">—</td>
-                        <td class="result-cell result-js" id="js-pivotAggregate">—</td>
-                        <td class="result-cell" id="speedup-pivotAggregate">—</td>
-                        <td class="actions">
-                            <button class="btn btn-sm btn-ghost" onclick="runBenchmark('pivotAggregate')">Run</button>
-                            <button class="btn btn-sm btn-scale" onclick="runScaleTest('pivotAggregate')">📈</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <footer>
-            Built with <a href="https://rustwasm.github.io/wasm-pack/">wasm-pack</a> and Rust 🦀 | 
-            <a href="https://aps.autodesk.com">APS Developer Tools</a>
-        </footer>
+        <footer>Built with <a href="https://rustwasm.github.io/wasm-pack/">wasm-pack</a> + Rust 🦀</footer>
     </div>
 
-    <!-- Scale Test Modal -->
+    <!-- Modal -->
     <div class="modal-overlay" id="scale-modal">
         <div class="modal">
             <div class="modal-header">
                 <h2 id="scale-modal-title">Scale Test</h2>
                 <button class="modal-close" onclick="closeScaleModal()">×</button>
             </div>
-            <div class="modal-body" id="scale-modal-body">
-                <div class="running-indicator">
-                    <div class="spinner"></div>
-                    Running scale tests...
-                </div>
-            </div>
+            <div class="modal-body" id="scale-modal-body"></div>
         </div>
     </div>
 
@@ -622,18 +487,25 @@
         import init, * as wasm from './pkg/aps_wasm_demo.js';
 
         let wasmReady = false;
+        let currentMagnitude = 3;
         const allResults = [];
 
         async function initWasm() {
-            try {
-                await init();
-                wasmReady = true;
-                window.wasm = wasm;
-            } catch (e) {
-                console.error('WASM init failed:', e);
-            }
+            try { await init(); wasmReady = true; window.wasm = wasm; } catch (e) { console.error('WASM init failed:', e); }
         }
         initWasm();
+
+        window.setMagnitude = function(mag) {
+            currentMagnitude = mag;
+            document.querySelectorAll('.magnitude-btn').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.mag) === mag);
+            });
+            // Update all N inputs based on magnitude
+            const n = Math.pow(10, mag);
+            document.querySelectorAll('.param-input[id$="-n"]').forEach(input => {
+                input.value = n;
+            });
+        };
 
         function updateChart(type, wasmTime, jsTime) {
             const chart = document.getElementById(`chart-${type}`);
@@ -644,8 +516,8 @@
         }
 
         function updateResults(type, wasmTime, jsTime, speedup) {
-            document.getElementById(`wasm-${type}`).textContent = `${wasmTime.toFixed(1)}ms`;
-            document.getElementById(`js-${type}`).textContent = `${jsTime.toFixed(1)}ms`;
+            document.getElementById(`wasm-${type}`).textContent = `${wasmTime.toFixed(1)}`;
+            document.getElementById(`js-${type}`).textContent = `${jsTime.toFixed(1)}`;
             const speedupEl = document.getElementById(`speedup-${type}`);
             speedupEl.innerHTML = `<span class="speedup ${speedup >= 1 ? 'fast' : 'slow'}">${speedup.toFixed(1)}×</span>`;
             updateChart(type, wasmTime, jsTime);
@@ -660,7 +532,6 @@
             document.getElementById('summary-tests').textContent = allResults.length;
         }
 
-        // params can be a number (n) or an object with multiple params
         async function runBenchmarkWithParams(type, params) {
             let wasmTime, jsTime;
             const p = typeof params === 'number' ? { n: params } : params;
@@ -668,279 +539,136 @@
             switch (type) {
                 case 'matrixChain': {
                     const n = p.n;
-                    const startWasm = performance.now();
-                    wasm.multiply_matrices_chain(n);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    multiplyMatricesChainJS(n);
-                    jsTime = performance.now() - startJs;
+                    const s1 = performance.now(); wasm.multiply_matrices_chain(n); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); multiplyMatricesChainJS(n); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'transform': {
-                    const n = p.n;
-                    const vertices = generateRandomPointsJS(n, 100);
+                    const vertices = generateRandomPointsJS(p.n, 100);
                     const matrix = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 10,20,30,1]);
-                    const startWasm = performance.now();
-                    wasm.transform_vertices(vertices, matrix);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    transformVerticesJS(vertices, matrix);
-                    jsTime = performance.now() - startJs;
+                    const s1 = performance.now(); wasm.transform_vertices(vertices, matrix); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); transformVerticesJS(vertices, matrix); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'normals': {
-                    const verts = p.v || p.n;
-                    const tris = p.t || verts * 2;
-                    const mesh = generateRandomMeshJS(verts, tris, 100);
-                    const startWasm = performance.now();
-                    wasm.calculate_normals(mesh.vertices, mesh.indices);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    calculateNormalsJS(mesh.vertices, mesh.indices);
-                    jsTime = performance.now() - startJs;
+                    const v = p.v || p.n, t = p.t || v * 2;
+                    const mesh = generateRandomMeshJS(v, t, 100);
+                    const s1 = performance.now(); wasm.calculate_normals(mesh.vertices, mesh.indices); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); calculateNormalsJS(mesh.vertices, mesh.indices); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'bbox': {
-                    const n = p.n;
-                    const points = generateRandomPointsJS(n, 100);
-                    const startWasm = performance.now();
-                    wasm.calculate_bounding_box(points);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    calculateBoundingBoxJS(points);
-                    jsTime = performance.now() - startJs;
+                    const points = generateRandomPointsJS(p.n, 100);
+                    const s1 = performance.now(); wasm.calculate_bounding_box(points); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); calculateBoundingBoxJS(points); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'radius': {
-                    const n = p.n;
-                    const r = p.r || 10;
-                    const points = generateRandomPointsJS(n, 100);
-                    const startWasm = performance.now();
-                    wasm.find_points_in_radius(points, 0, 0, 0, r);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    findPointsInRadiusJS(points, 0, 0, 0, r);
-                    jsTime = performance.now() - startJs;
+                    const r = p.r || 10, points = generateRandomPointsJS(p.n, 100);
+                    const s1 = performance.now(); wasm.find_points_in_radius(points, 0, 0, 0, r); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); findPointsInRadiusJS(points, 0, 0, 0, r); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'knn': {
-                    const n = p.n;
-                    const k = p.k || 50;
-                    const points = generateRandomPointsJS(n, 100);
-                    const startWasm = performance.now();
-                    wasm.find_k_nearest(points, 0, 0, 0, k);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    findKNearestJS(points, 0, 0, 0, k);
-                    jsTime = performance.now() - startJs;
+                    const k = p.k || 50, points = generateRandomPointsJS(p.n, 100);
+                    const s1 = performance.now(); wasm.find_k_nearest(points, 0, 0, 0, k); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); findKNearestJS(points, 0, 0, 0, k); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'raycast': {
-                    const n = p.n;
-                    const mesh = generateRandomMeshJS(n * 3, n, 100);
-                    const rayOrigin = new Float32Array([0, 0, -50]);
-                    const rayDir = new Float32Array([0, 0, 1]);
-                    const startWasm = performance.now();
-                    wasm.raycast_mesh(mesh.vertices, mesh.indices, rayOrigin, rayDir);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    raycastMeshJS(mesh.vertices, mesh.indices, rayOrigin, rayDir);
-                    jsTime = performance.now() - startJs;
+                    const mesh = generateRandomMeshJS(p.n * 3, p.n, 100);
+                    const s1 = performance.now(); wasm.raycast_mesh(mesh.vertices, mesh.indices, new Float32Array([0,0,-50]), new Float32Array([0,0,1])); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); raycastMeshJS(mesh.vertices, mesh.indices, new Float32Array([0,0,-50]), new Float32Array([0,0,1])); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'decimate': {
-                    const n = p.n;
-                    const voxel = p.voxel || 1;
-                    const points = generateRandomPointsJS(n, 100);
-                    const startWasm = performance.now();
-                    wasm.decimate_point_cloud(points, voxel);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    decimatePointCloudJS(points, voxel);
-                    jsTime = performance.now() - startJs;
+                    const voxel = p.voxel || 1, points = generateRandomPointsJS(p.n, 100);
+                    const s1 = performance.now(); wasm.decimate_point_cloud(points, voxel); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); decimatePointCloudJS(points, voxel); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'jsonParse': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.filter_by_category(jsonStr, 'Walls');
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    filterByCategoryJS(elementsJS, 'Walls');
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.filter_by_category(jsonStr, 'Walls'); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); filterByCategoryJS(elementsJS, 'Walls'); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'jsonSearch': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.search_by_name(jsonStr, 'Element_1');
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    searchByNameJS(elementsJS, 'Element_1');
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.search_by_name(jsonStr, 'Element_1'); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); searchByNameJS(elementsJS, 'Element_1'); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'jsonAggregate': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.count_by_category(jsonStr);
-                    wasm.sum_area_by_level(jsonStr);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    countByCategoryJS(elementsJS);
-                    sumAreaByLevelJS(elementsJS);
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.count_by_category(jsonStr); wasm.sum_area_by_level(jsonStr); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); countByCategoryJS(elementsJS); sumAreaByLevelJS(elementsJS); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'jsonComplex': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.complex_filter(jsonStr, 'Walls', 50.0);
-                    wasm.top_n_by_area(jsonStr, 100);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    complexFilterJS(elementsJS, 'Walls', 50.0);
-                    topNByAreaJS(elementsJS, 100);
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.complex_filter(jsonStr, 'Walls', 50); wasm.top_n_by_area(jsonStr, 100); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); complexFilterJS(elementsJS, 'Walls', 50); topNByAreaJS(elementsJS, 100); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'multiSort': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.multi_layer_sort(jsonStr);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    multiLayerSortJS(elementsJS);
-                    jsTime = performance.now() - startJs;
-                    break;
-                }
-                case 'multiFilter': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.multi_layer_filter(jsonStr, 'Walls,Doors', 'Level 1,Level 2', 10, 80, true);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    multiLayerFilterJS(elementsJS, 'Walls,Doors', 'Level 1,Level 2', 10, 80, true);
-                    jsTime = performance.now() - startJs;
-                    break;
-                }
-                case 'compareSets': {
-                    const n = p.n;
-                    const jsonStrA = wasm.generate_model_elements(n);
-                    const jsonStrB = wasm.generate_model_elements(n);
-                    const elementsA = generateModelElementsJS(n);
-                    const elementsB = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.compare_element_sets(jsonStrA, jsonStrB);
-                    wasm.find_changed_elements(jsonStrA, jsonStrB);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    compareElementSetsJS(elementsA, elementsB);
-                    findChangedElementsJS(elementsA, elementsB);
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.multi_layer_sort(jsonStr); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); multiLayerSortJS(elementsJS); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'fuzzySearch': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.fuzzy_search_by_name(jsonStr, 'Elemnt', 2);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    fuzzySearchByNameJS(elementsJS, 'Elemnt', 2);
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.fuzzy_search_by_name(jsonStr, 'Elemnt', 2); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); fuzzySearchByNameJS(elementsJS, 'Elemnt', 2); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'fuzzyAlign': {
-                    const n = p.n;
-                    const jsonStrA = wasm.generate_model_elements(n);
-                    const jsonStrB = wasm.generate_model_elements(n);
-                    const elementsA = generateModelElementsJS(n);
-                    const elementsB = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.fuzzy_align_elements(jsonStrA, jsonStrB, 3);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    fuzzyAlignElementsJS(elementsA, elementsB, 3);
-                    jsTime = performance.now() - startJs;
+                    const jsonStrA = wasm.generate_model_elements(p.n), jsonStrB = wasm.generate_model_elements(p.n);
+                    const elementsA = generateModelElementsJS(p.n), elementsB = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.fuzzy_align_elements(jsonStrA, jsonStrB, 3); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); fuzzyAlignElementsJS(elementsA, elementsB, 3); jsTime = performance.now() - s2;
                     break;
                 }
                 case 'pivotAggregate': {
-                    const n = p.n;
-                    const jsonStr = wasm.generate_model_elements(n);
-                    const elementsJS = generateModelElementsJS(n);
-                    const startWasm = performance.now();
-                    wasm.pivot_aggregate(jsonStr);
-                    wasm.multi_group_aggregate(jsonStr);
-                    wasmTime = performance.now() - startWasm;
-                    const startJs = performance.now();
-                    pivotAggregateJS(elementsJS);
-                    multiGroupAggregateJS(elementsJS);
-                    jsTime = performance.now() - startJs;
+                    const jsonStr = wasm.generate_model_elements(p.n), elementsJS = generateModelElementsJS(p.n);
+                    const s1 = performance.now(); wasm.pivot_aggregate(jsonStr); wasm.multi_group_aggregate(jsonStr); wasmTime = performance.now() - s1;
+                    const s2 = performance.now(); pivotAggregateJS(elementsJS); multiGroupAggregateJS(elementsJS); jsTime = performance.now() - s2;
                     break;
                 }
             }
-            
             return { wasmTime, jsTime, speedup: jsTime / wasmTime, params: p };
         }
 
         window.runBenchmark = async function(type) {
             if (!wasmReady) return alert('WASM not loaded');
-            await new Promise(r => setTimeout(r, 50));
-            
-            const row = document.querySelector(`tr[data-benchmark="${type}"]`);
-            const inputs = row.querySelectorAll('.param-input');
+            const card = document.querySelector(`[data-benchmark="${type}"]`);
+            const inputs = card.querySelectorAll('.param-input');
             const n = parseInt(inputs[0].value);
-            
+            const params = inputs.length > 1 ? {} : n;
+            if (inputs.length > 1) {
+                inputs.forEach(inp => { const key = inp.id.split('-').pop(); params[key] = parseFloat(inp.value); });
+            }
             try {
-                const result = await runBenchmarkWithParams(type, n);
+                const result = await runBenchmarkWithParams(type, params);
                 allResults.push({ type, ...result });
                 updateResults(type, result.wasmTime, result.jsTime, result.speedup);
                 updateSummary();
-            } catch (e) {
-                console.error(e);
-            }
+            } catch (e) { console.error(e); }
         };
 
         window.runScaleTest = async function(type) {
             if (!wasmReady) return alert('WASM not loaded');
+            const card = document.querySelector(`[data-benchmark="${type}"]`);
+            const scalesRaw = card.dataset.scales;
+            const name = card.querySelector('.card-name').textContent;
             
-            const row = document.querySelector(`tr[data-benchmark="${type}"]`);
-            const scalesRaw = row.dataset.scales;
-            const benchmarkName = row.querySelector('.benchmark-name').textContent;
+            let scales, isMultiParam = false;
+            try { scales = JSON.parse(scalesRaw); isMultiParam = typeof scales[0] === 'object'; } catch { scales = scalesRaw.split(',').map(Number); }
             
-            // Parse scales: either JSON array of objects or comma-separated numbers
-            let scales;
-            let isMultiParam = false;
-            try {
-                scales = JSON.parse(scalesRaw);
-                isMultiParam = typeof scales[0] === 'object';
-            } catch {
-                scales = scalesRaw.split(',').map(Number);
-            }
-            
-            document.getElementById('scale-modal-title').textContent = `📈 Scale Test: ${benchmarkName}`;
-            document.getElementById('scale-modal-body').innerHTML = `
-                <div class="running-indicator">
-                    <div class="spinner"></div>
-                    Running tests at ${scales.length} scales...
-                </div>
-            `;
+            document.getElementById('scale-modal-title').textContent = `📈 ${name}`;
+            document.getElementById('scale-modal-body').innerHTML = `<div class="running-indicator"><div class="spinner"></div>Running ${scales.length} tests...</div>`;
             document.getElementById('scale-modal').classList.add('active');
-            
             await new Promise(r => setTimeout(r, 100));
             
             const results = [];
@@ -949,113 +677,94 @@
                     const params = isMultiParam ? scale : { n: scale };
                     const result = await runBenchmarkWithParams(type, params);
                     results.push({ ...result, scaleConfig: params });
-                } catch (e) {
-                    const params = isMultiParam ? scale : { n: scale };
-                    results.push({ wasmTime: 0, jsTime: 0, speedup: 0, error: true, scaleConfig: params });
-                }
+                } catch (e) { results.push({ wasmTime: 0, jsTime: 0, speedup: 0, error: true, scaleConfig: isMultiParam ? scale : { n: scale } }); }
                 await new Promise(r => setTimeout(r, 50));
             }
-            
-            renderScaleResults(benchmarkName, results, type);
+            renderScaleResults(name, results, type);
         };
 
-        function formatScaleLabel(config, type) {
-            // Format based on benchmark type
-            if (type === 'normals') {
-                return `${config.v >= 1000 ? config.v/1000 + 'K' : config.v}v/${config.t >= 1000 ? config.t/1000 + 'K' : config.t}t`;
-            } else if (type === 'radius') {
-                const n = config.n >= 1000 ? config.n/1000 + 'K' : config.n;
-                return `${n} r=${config.r}`;
-            } else if (type === 'knn') {
-                const n = config.n >= 1000 ? config.n/1000 + 'K' : config.n;
-                return `${n} k=${config.k}`;
-            } else if (type === 'decimate') {
-                const n = config.n >= 1000000 ? config.n/1000000 + 'M' : config.n >= 1000 ? config.n/1000 + 'K' : config.n;
-                return `${n} v=${config.voxel}`;
-            } else {
-                const n = config.n;
-                return n >= 1000000 ? `${n/1000000}M` : n >= 1000 ? `${n/1000}K` : n;
-            }
+        function formatLabel(cfg, type) {
+            if (type === 'normals') return `${cfg.v >= 1000 ? cfg.v/1000 + 'K' : cfg.v}v`;
+            if (type === 'knn') return `${cfg.n >= 1000 ? cfg.n/1000 + 'K' : cfg.n} k=${cfg.k}`;
+            if (type === 'radius') return `${cfg.n >= 1000 ? cfg.n/1000 + 'K' : cfg.n} r=${cfg.r}`;
+            if (type === 'decimate') return `${cfg.n >= 1000000 ? cfg.n/1000000 + 'M' : cfg.n >= 1000 ? cfg.n/1000 + 'K' : cfg.n}`;
+            const n = cfg.n;
+            return n >= 1000000 ? `${n/1000000}M` : n >= 1000 ? `${n/1000}K` : n;
         }
 
         function renderScaleResults(name, results, type) {
             const maxTime = Math.max(...results.map(r => Math.max(r.wasmTime, r.jsTime)));
+            const padding = { top: 25, right: 20, bottom: 30, left: 50 };
+            const width = 720, height = 180;
+            const chartW = width - padding.left - padding.right;
+            const chartH = height - padding.top - padding.bottom;
             
-            const chartBars = results.map(r => {
-                const wasmH = maxTime > 0 ? (r.wasmTime / maxTime) * 100 : 0;
-                const jsH = maxTime > 0 ? (r.jsTime / maxTime) * 100 : 0;
-                const label = formatScaleLabel(r.scaleConfig, type);
-                return `
-                    <div class="scale-bar-group">
-                        <div class="scale-bars">
-                            <div class="scale-bar wasm" style="height: ${wasmH}%">
-                                <span class="scale-bar-value">${r.wasmTime.toFixed(1)}</span>
-                            </div>
-                            <div class="scale-bar js" style="height: ${jsH}%">
-                                <span class="scale-bar-value">${r.jsTime.toFixed(1)}</span>
-                            </div>
-                        </div>
-                        <div class="scale-label">${label}</div>
-                    </div>
-                `;
+            // Build SVG line chart
+            const xStep = chartW / (results.length - 1 || 1);
+            let wasmPath = '', jsPath = '', wasmPoints = '', jsPoints = '';
+            
+            results.forEach((r, i) => {
+                const x = padding.left + i * xStep;
+                const yWasm = padding.top + chartH - (r.wasmTime / maxTime) * chartH;
+                const yJs = padding.top + chartH - (r.jsTime / maxTime) * chartH;
+                wasmPath += `${i === 0 ? 'M' : 'L'}${x},${yWasm}`;
+                jsPath += `${i === 0 ? 'M' : 'L'}${x},${yJs}`;
+                wasmPoints += `<circle cx="${x}" cy="${yWasm}" class="chart-point wasm"/><text x="${x}" y="${yWasm - 8}" class="chart-value" text-anchor="middle">${r.wasmTime.toFixed(1)}</text>`;
+                jsPoints += `<circle cx="${x}" cy="${yJs}" class="chart-point js"/><text x="${x}" y="${yJs - 8}" class="chart-value" text-anchor="middle">${r.jsTime.toFixed(1)}</text>`;
+            });
+            
+            // X-axis labels
+            const xLabels = results.map((r, i) => {
+                const x = padding.left + i * xStep;
+                const label = formatLabel(r.scaleConfig, type);
+                return `<text x="${x}" y="${height - 8}" class="chart-label" text-anchor="middle">${label}</text>`;
             }).join('');
             
+            // Y-axis
+            const yLabels = [0, 0.5, 1].map(pct => {
+                const y = padding.top + chartH * (1 - pct);
+                const val = (maxTime * pct).toFixed(0);
+                return `<text x="${padding.left - 8}" y="${y + 3}" class="chart-label" text-anchor="end">${val}</text><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" class="chart-grid"/>`;
+            }).join('');
+            
+            const svg = `<svg viewBox="0 0 ${width} ${height}">
+                ${yLabels}
+                <path d="${wasmPath}" class="chart-line wasm"/>
+                <path d="${jsPath}" class="chart-line js"/>
+                ${wasmPoints}${jsPoints}
+                ${xLabels}
+            </svg>`;
+            
             const tableRows = results.map(r => {
-                const label = formatScaleLabel(r.scaleConfig, type);
+                const label = formatLabel(r.scaleConfig, type);
                 const details = Object.entries(r.scaleConfig).map(([k,v]) => `${k}=${v}`).join(', ');
-                const speedupClass = r.speedup >= 1 ? 'fast' : 'slow';
-                return `
-                    <tr>
-                        <td><strong>${label}</strong><br><span style="font-size:0.65rem;color:var(--text-muted)">${details}</span></td>
-                        <td class="result-wasm">${r.wasmTime.toFixed(2)} ms</td>
-                        <td class="result-js">${r.jsTime.toFixed(2)} ms</td>
-                        <td><span class="speedup ${speedupClass}">${r.speedup.toFixed(2)}×</span></td>
-                    </tr>
-                `;
+                return `<tr><td><strong>${label}</strong><br><span style="font-size:0.55rem;color:var(--text-muted)">${details}</span></td><td class="result-wasm">${r.wasmTime.toFixed(2)} ms</td><td class="result-js">${r.jsTime.toFixed(2)} ms</td><td><span class="speedup ${r.speedup >= 1 ? 'fast' : 'slow'}">${r.speedup.toFixed(2)}×</span></td></tr>`;
             }).join('');
             
             document.getElementById('scale-modal-body').innerHTML = `
-                <div class="scale-chart-container">
-                    <div class="scale-chart-title">Execution Time (ms) - <span class="dot wasm" style="display:inline-block;width:8px;height:8px;"></span> WASM <span class="dot js" style="display:inline-block;width:8px;height:8px;margin-left:1rem;"></span> JS</div>
-                    <div class="scale-chart">${chartBars}</div>
+                <div class="line-chart-container">
+                    <div class="line-chart-title">Execution Time (ms) — <span class="dot wasm"></span> WASM <span class="dot js"></span> JS</div>
+                    <div class="line-chart">${svg}</div>
                 </div>
-                <table class="scale-results-table">
-                    <thead>
-                        <tr><th>Parameters</th><th>WASM</th><th>JavaScript</th><th>Speedup</th></tr>
-                    </thead>
+                <table class="results-table">
+                    <thead><tr><th>Parameters</th><th>WASM</th><th>JavaScript</th><th>Speedup</th></tr></thead>
                     <tbody>${tableRows}</tbody>
-                </table>
-            `;
+                </table>`;
         }
 
-        window.closeScaleModal = function() {
-            document.getElementById('scale-modal').classList.remove('active');
-        };
-
-        document.getElementById('scale-modal').addEventListener('click', function(e) {
-            if (e.target === this) closeScaleModal();
-        });
+        window.closeScaleModal = function() { document.getElementById('scale-modal').classList.remove('active'); };
+        document.getElementById('scale-modal').addEventListener('click', function(e) { if (e.target === this) closeScaleModal(); });
 
         window.runAllBenchmarks = async function() {
-            const btn = document.getElementById('run-all-btn');
-            btn.textContent = 'Running...';
-            btn.disabled = true;
-            
-            const benchmarks = [
-                'matrixChain', 'transform', 'normals', 'bbox',
-                'radius', 'knn', 'raycast', 'decimate',
-                'jsonParse', 'jsonSearch', 'jsonAggregate', 'jsonComplex',
-                'multiSort', 'multiFilter', 'compareSets',
-                'fuzzySearch', 'fuzzyAlign', 'pivotAggregate'
-            ];
+            if (!wasmReady) return;
+            const benchmarks = ['matrixChain', 'transform', 'normals', 'bbox', 'radius', 'knn', 'raycast', 'decimate', 'jsonParse', 'jsonSearch', 'jsonAggregate', 'jsonComplex', 'multiSort', 'fuzzySearch', 'fuzzyAlign', 'pivotAggregate'];
+            for (const b of benchmarks) { await runBenchmark(b); await new Promise(r => setTimeout(r, 50)); }
+        };
 
-            for (const benchmark of benchmarks) {
-                await runBenchmark(benchmark);
-                await new Promise(r => setTimeout(r, 100));
-            }
-
-            btn.textContent = '▶ Run All';
-            btn.disabled = false;
+        window.runAllScaleTests = async function() {
+            if (!wasmReady) return;
+            const benchmarks = ['matrixChain', 'transform', 'bbox', 'knn', 'jsonParse', 'multiSort'];
+            for (const b of benchmarks) { await runScaleTest(b); await new Promise(r => setTimeout(r, 500)); closeScaleModal(); }
         };
     </script>
 </body>
