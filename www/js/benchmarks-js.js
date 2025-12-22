@@ -413,6 +413,202 @@ function topNByAreaJS(elements, n) {
     return elements.slice().sort((a, b) => b.area - a.area).slice(0, n).map(e => e.id);
 }
 
+// ============================================================================
+// Advanced JSON Processing - Multi-layer operations
+// ============================================================================
+
+/**
+ * Multi-layer sort: category (asc), level (asc), area (desc)
+ */
+function multiLayerSortJS(elements) {
+    return elements.slice().sort((a, b) => {
+        // Primary: category ascending
+        const catCmp = a.category.localeCompare(b.category);
+        if (catCmp !== 0) return catCmp;
+        
+        // Secondary: level ascending
+        const lvlCmp = a.level.localeCompare(b.level);
+        if (lvlCmp !== 0) return lvlCmp;
+        
+        // Tertiary: area descending
+        return b.area - a.area;
+    }).map(e => e.id);
+}
+
+/**
+ * Multi-layer filter with AND conditions
+ */
+function multiLayerFilterJS(elements, categories, levels, minArea, maxArea, visibleOnly) {
+    const catSet = new Set(categories.split(',').map(s => s.trim()).filter(s => s));
+    const levelSet = new Set(levels.split(',').map(s => s.trim()).filter(s => s));
+    
+    return elements.filter(e => {
+        return (catSet.size === 0 || catSet.has(e.category)) &&
+               (levelSet.size === 0 || levelSet.has(e.level)) &&
+               e.area >= minArea &&
+               e.area <= maxArea &&
+               (!visibleOnly || e.visible);
+    }).map(e => e.id);
+}
+
+/**
+ * Compare two element sets and find differences (set A - set B)
+ */
+function compareElementSetsJS(elementsA, elementsB) {
+    const idsB = new Set(elementsB.map(e => e.id));
+    return elementsA.filter(e => !idsB.has(e.id)).map(e => e.id);
+}
+
+/**
+ * Find elements with changed properties between two sets
+ */
+function findChangedElementsJS(oldElements, newElements) {
+    const oldMap = new Map(oldElements.map(e => [e.id, e]));
+    
+    return newElements.filter(newE => {
+        const oldE = oldMap.get(newE.id);
+        if (!oldE) return true; // New element
+        
+        // Check if any property changed
+        return oldE.category !== newE.category ||
+               oldE.level !== newE.level ||
+               Math.abs(oldE.area - newE.area) > 0.001 ||
+               oldE.material !== newE.material ||
+               oldE.visible !== newE.visible;
+    }).map(e => e.id);
+}
+
+/**
+ * Levenshtein distance for fuzzy matching
+ */
+function levenshteinDistanceJS(s1, s2) {
+    const len1 = s1.length;
+    const len2 = s2.length;
+    
+    if (len1 === 0) return len2;
+    if (len2 === 0) return len1;
+    
+    const matrix = Array(len1 + 1).fill(null).map(() => Array(len2 + 1).fill(0));
+    
+    for (let i = 0; i <= len1; i++) matrix[i][0] = i;
+    for (let j = 0; j <= len2; j++) matrix[0][j] = j;
+    
+    for (let i = 1; i <= len1; i++) {
+        for (let j = 1; j <= len2; j++) {
+            const cost = s1[i-1] === s2[j-1] ? 0 : 1;
+            matrix[i][j] = Math.min(
+                matrix[i-1][j] + 1,      // deletion
+                matrix[i][j-1] + 1,      // insertion
+                matrix[i-1][j-1] + cost  // substitution
+            );
+        }
+    }
+    
+    return matrix[len1][len2];
+}
+
+/**
+ * Fuzzy search by name with Levenshtein distance
+ */
+function fuzzySearchByNameJS(elements, searchTerm, maxDistance) {
+    const searchLower = searchTerm.toLowerCase();
+    
+    return elements.filter(e => {
+        const nameLower = e.name.toLowerCase();
+        
+        // Check substrings
+        if (nameLower.length >= searchLower.length) {
+            for (let i = 0; i <= nameLower.length - searchLower.length; i++) {
+                const substr = nameLower.substring(i, i + searchLower.length);
+                if (levenshteinDistanceJS(substr, searchLower) <= maxDistance) {
+                    return true;
+                }
+            }
+        }
+        
+        // Also check full string
+        return levenshteinDistanceJS(nameLower, searchLower) <= maxDistance;
+    }).map(e => e.id);
+}
+
+/**
+ * Fuzzy match elements between two sets based on name similarity
+ */
+function fuzzyAlignElementsJS(elementsA, elementsB, maxDistance) {
+    const matches = [];
+    
+    for (const elemA of elementsA) {
+        const nameA = elemA.name.toLowerCase();
+        let bestMatch = null;
+        
+        for (const elemB of elementsB) {
+            const nameB = elemB.name.toLowerCase();
+            const dist = levenshteinDistanceJS(nameA, nameB);
+            
+            if (dist <= maxDistance) {
+                if (!bestMatch || dist < bestMatch.dist) {
+                    bestMatch = { idB: elemB.id, dist };
+                }
+            }
+        }
+        
+        if (bestMatch) {
+            matches.push([elemA.id, bestMatch.idB, bestMatch.dist]);
+        }
+    }
+    
+    return matches;
+}
+
+/**
+ * Group and aggregate: sum area by category and level (pivot table style)
+ */
+function pivotAggregateJS(elements) {
+    const pivot = {};
+    
+    for (const elem of elements) {
+        if (!pivot[elem.category]) {
+            pivot[elem.category] = {};
+        }
+        pivot[elem.category][elem.level] = (pivot[elem.category][elem.level] || 0) + elem.area;
+    }
+    
+    return pivot;
+}
+
+/**
+ * Multi-field grouping with count and sum
+ */
+function multiGroupAggregateJS(elements) {
+    const groups = new Map();
+    
+    for (const elem of elements) {
+        const key = `${elem.category}|${elem.level}|${elem.material}`;
+        if (!groups.has(key)) {
+            groups.set(key, { count: 0, totalArea: 0, totalVolume: 0 });
+        }
+        const g = groups.get(key);
+        g.count++;
+        g.totalArea += elem.area;
+        g.totalVolume += elem.volume;
+    }
+    
+    const results = [];
+    for (const [key, val] of groups) {
+        const [category, level, material] = key.split('|');
+        results.push({
+            category,
+            level,
+            material,
+            count: val.count,
+            total_area: val.totalArea,
+            total_volume: val.totalVolume
+        });
+    }
+    
+    return results;
+}
+
 /**
  * Generate random model elements for testing
  */
@@ -468,6 +664,16 @@ if (typeof module !== 'undefined') {
         getUniqueCategoriesJS,
         topNByAreaJS,
         generateModelElementsJS,
+        // Advanced operations
+        multiLayerSortJS,
+        multiLayerFilterJS,
+        compareElementSetsJS,
+        findChangedElementsJS,
+        levenshteinDistanceJS,
+        fuzzySearchByNameJS,
+        fuzzyAlignElementsJS,
+        pivotAggregateJS,
+        multiGroupAggregateJS,
     };
 }
 

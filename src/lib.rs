@@ -592,6 +592,243 @@ pub fn top_n_by_area(json_str: &str, n: u32) -> Vec<u32> {
     elements.iter().take(n as usize).map(|e| e.id).collect()
 }
 
+// ============================================================================
+// Advanced JSON Processing - Multi-layer operations
+// ============================================================================
+
+/// Multi-layer sort: sort by category (asc), then level (asc), then area (desc)
+#[wasm_bindgen]
+pub fn multi_layer_sort(json_str: &str) -> Vec<u32> {
+    let mut elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    
+    elements.sort_by(|a, b| {
+        // Primary: category ascending
+        match a.category.cmp(&b.category) {
+            std::cmp::Ordering::Equal => {
+                // Secondary: level ascending
+                match a.level.cmp(&b.level) {
+                    std::cmp::Ordering::Equal => {
+                        // Tertiary: area descending
+                        b.area.partial_cmp(&a.area).unwrap_or(std::cmp::Ordering::Equal)
+                    }
+                    other => other
+                }
+            }
+            other => other
+        }
+    });
+    
+    elements.iter().map(|e| e.id).collect()
+}
+
+/// Multi-layer filter with AND conditions
+#[wasm_bindgen]
+pub fn multi_layer_filter(
+    json_str: &str,
+    categories: &str,      // comma-separated list
+    levels: &str,          // comma-separated list
+    min_area: f64,
+    max_area: f64,
+    visible_only: bool,
+) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    
+    let cat_set: std::collections::HashSet<&str> = categories.split(',').map(|s| s.trim()).collect();
+    let level_set: std::collections::HashSet<&str> = levels.split(',').map(|s| s.trim()).collect();
+    
+    elements.iter()
+        .filter(|e| {
+            (cat_set.is_empty() || cat_set.contains(e.category.as_str())) &&
+            (level_set.is_empty() || level_set.contains(e.level.as_str())) &&
+            e.area >= min_area &&
+            e.area <= max_area &&
+            (!visible_only || e.visible)
+        })
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Compare two element sets and find differences (set A - set B)
+#[wasm_bindgen]
+pub fn compare_element_sets(json_str_a: &str, json_str_b: &str) -> Vec<u32> {
+    let elements_a: Vec<ModelElement> = serde_json::from_str(json_str_a).unwrap_or_default();
+    let elements_b: Vec<ModelElement> = serde_json::from_str(json_str_b).unwrap_or_default();
+    
+    let ids_b: std::collections::HashSet<u32> = elements_b.iter().map(|e| e.id).collect();
+    
+    elements_a.iter()
+        .filter(|e| !ids_b.contains(&e.id))
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Find elements with changed properties between two sets
+#[wasm_bindgen]
+pub fn find_changed_elements(json_str_old: &str, json_str_new: &str) -> Vec<u32> {
+    let old_elements: Vec<ModelElement> = serde_json::from_str(json_str_old).unwrap_or_default();
+    let new_elements: Vec<ModelElement> = serde_json::from_str(json_str_new).unwrap_or_default();
+    
+    let old_map: HashMap<u32, &ModelElement> = old_elements.iter().map(|e| (e.id, e)).collect();
+    
+    new_elements.iter()
+        .filter(|new_e| {
+            if let Some(old_e) = old_map.get(&new_e.id) {
+                // Check if any property changed
+                old_e.category != new_e.category ||
+                old_e.level != new_e.level ||
+                (old_e.area - new_e.area).abs() > 0.001 ||
+                old_e.material != new_e.material ||
+                old_e.visible != new_e.visible
+            } else {
+                true // New element
+            }
+        })
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Levenshtein distance for fuzzy matching
+fn levenshtein_distance(s1: &str, s2: &str) -> usize {
+    let s1_chars: Vec<char> = s1.chars().collect();
+    let s2_chars: Vec<char> = s2.chars().collect();
+    let len1 = s1_chars.len();
+    let len2 = s2_chars.len();
+    
+    if len1 == 0 { return len2; }
+    if len2 == 0 { return len1; }
+    
+    let mut matrix = vec![vec![0usize; len2 + 1]; len1 + 1];
+    
+    for i in 0..=len1 { matrix[i][0] = i; }
+    for j in 0..=len2 { matrix[0][j] = j; }
+    
+    for i in 1..=len1 {
+        for j in 1..=len2 {
+            let cost = if s1_chars[i-1] == s2_chars[j-1] { 0 } else { 1 };
+            matrix[i][j] = std::cmp::min(
+                std::cmp::min(
+                    matrix[i-1][j] + 1,      // deletion
+                    matrix[i][j-1] + 1       // insertion
+                ),
+                matrix[i-1][j-1] + cost      // substitution
+            );
+        }
+    }
+    
+    matrix[len1][len2]
+}
+
+/// Fuzzy search by name with Levenshtein distance
+#[wasm_bindgen]
+pub fn fuzzy_search_by_name(json_str: &str, search_term: &str, max_distance: u32) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let search_lower = search_term.to_lowercase();
+    
+    elements.iter()
+        .filter(|e| {
+            let name_lower = e.name.to_lowercase();
+            // Check if any substring matches within distance
+            if name_lower.len() >= search_lower.len() {
+                for i in 0..=(name_lower.len() - search_lower.len()) {
+                    let substr = &name_lower[i..i + search_lower.len()];
+                    if levenshtein_distance(substr, &search_lower) <= max_distance as usize {
+                        return true;
+                    }
+                }
+            }
+            // Also check full string distance
+            levenshtein_distance(&name_lower, &search_lower) <= max_distance as usize
+        })
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Fuzzy match elements between two sets based on name similarity
+#[wasm_bindgen]
+pub fn fuzzy_align_elements(json_str_a: &str, json_str_b: &str, max_distance: u32) -> JsValue {
+    let elements_a: Vec<ModelElement> = serde_json::from_str(json_str_a).unwrap_or_default();
+    let elements_b: Vec<ModelElement> = serde_json::from_str(json_str_b).unwrap_or_default();
+    
+    let mut matches: Vec<(u32, u32, usize)> = Vec::new(); // (id_a, id_b, distance)
+    
+    for elem_a in &elements_a {
+        let name_a = elem_a.name.to_lowercase();
+        let mut best_match: Option<(u32, usize)> = None;
+        
+        for elem_b in &elements_b {
+            let name_b = elem_b.name.to_lowercase();
+            let dist = levenshtein_distance(&name_a, &name_b);
+            
+            if dist <= max_distance as usize {
+                if best_match.is_none() || dist < best_match.unwrap().1 {
+                    best_match = Some((elem_b.id, dist));
+                }
+            }
+        }
+        
+        if let Some((id_b, dist)) = best_match {
+            matches.push((elem_a.id, id_b, dist));
+        }
+    }
+    
+    serde_wasm_bindgen::to_value(&matches).unwrap()
+}
+
+/// Group and aggregate: sum area by category and level (pivot table style)
+#[wasm_bindgen]
+pub fn pivot_aggregate(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let mut pivot: HashMap<String, HashMap<String, f64>> = HashMap::new();
+    
+    for elem in elements {
+        let cat_entry = pivot.entry(elem.category.clone()).or_insert_with(HashMap::new);
+        *cat_entry.entry(elem.level.clone()).or_insert(0.0) += elem.area;
+    }
+    
+    serde_wasm_bindgen::to_value(&pivot).unwrap()
+}
+
+/// Multi-field grouping with count and sum
+#[wasm_bindgen]
+pub fn multi_group_aggregate(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    
+    #[derive(Serialize)]
+    struct GroupResult {
+        category: String,
+        level: String,
+        material: String,
+        count: u32,
+        total_area: f64,
+        total_volume: f64,
+    }
+    
+    let mut groups: HashMap<(String, String, String), (u32, f64, f64)> = HashMap::new();
+    
+    for elem in elements {
+        let key = (elem.category.clone(), elem.level.clone(), elem.material.clone());
+        let entry = groups.entry(key).or_insert((0, 0.0, 0.0));
+        entry.0 += 1;
+        entry.1 += elem.area;
+        entry.2 += elem.volume;
+    }
+    
+    let results: Vec<GroupResult> = groups.into_iter()
+        .map(|((cat, lvl, mat), (count, area, volume))| {
+            GroupResult {
+                category: cat,
+                level: lvl,
+                material: mat,
+                count,
+                total_area: area,
+                total_volume: volume,
+            }
+        })
+        .collect();
+    
+    serde_wasm_bindgen::to_value(&results).unwrap()
+}
+
 /// Generate random model elements for testing
 #[wasm_bindgen]
 pub fn generate_model_elements(count: u32) -> String {

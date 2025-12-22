@@ -260,6 +260,92 @@
             </div>
         </section>
 
+        <!-- Advanced JSON Processing -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">🔬</span> Advanced JSON Processing</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-multi-sort">
+                    <h3>Multi-Layer Sort</h3>
+                    <p class="description">Sort by category → level → area (3-level hierarchical sort)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="multi-sort-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('multiSort')">Run</button>
+                    <div class="results" id="results-multi-sort" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-multi-filter">
+                    <h3>Multi-Layer Filter</h3>
+                    <p class="description">Filter by multiple categories, levels, and area range</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="multi-filter-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('multiFilter')">Run</button>
+                    <div class="results" id="results-multi-filter" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-compare-sets">
+                    <h3>Set Comparison</h3>
+                    <p class="description">Compare two element sets, find changes and differences</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="compare-sets-count" value="50000" min="1000" step="5000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('compareSets')">Run</button>
+                    <div class="results" id="results-compare-sets" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-fuzzy-search">
+                    <h3>Fuzzy Search</h3>
+                    <p class="description">Levenshtein distance-based fuzzy name matching</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="fuzzy-search-count" value="10000" min="100" step="1000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('fuzzySearch')">Run</button>
+                    <div class="results" id="results-fuzzy-search" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-fuzzy-align">
+                    <h3>Fuzzy Alignment</h3>
+                    <p class="description">Match elements between two sets by name similarity</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="fuzzy-align-count" value="1000" min="100" step="100">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('fuzzyAlign')">Run</button>
+                    <div class="results" id="results-fuzzy-align" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-pivot-aggregate">
+                    <h3>Pivot Aggregation</h3>
+                    <p class="description">Multi-field grouping with sums (category × level × material)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="pivot-aggregate-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('pivotAggregate')">Run</button>
+                    <div class="results" id="results-pivot-aggregate" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
         <!-- Code Comparison -->
         <section>
             <div class="section-header">
@@ -350,7 +436,13 @@
                 'jsonParse': 'json-parse',
                 'jsonSearch': 'json-search',
                 'jsonAggregate': 'json-aggregate',
-                'jsonComplex': 'json-complex'
+                'jsonComplex': 'json-complex',
+                'multiSort': 'multi-sort',
+                'multiFilter': 'multi-filter',
+                'compareSets': 'compare-sets',
+                'fuzzySearch': 'fuzzy-search',
+                'fuzzyAlign': 'fuzzy-align',
+                'pivotAggregate': 'pivot-aggregate'
             };
             const resultsDiv = document.getElementById(`results-${typeToId[type] || type}`);
             resultsDiv.style.display = 'block';
@@ -574,6 +666,117 @@
                         result = { elements: count };
                         break;
                     }
+
+                    // Advanced JSON Processing benchmarks
+                    case 'multiSort': {
+                        const count = parseInt(document.getElementById('multi-sort-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.multi_layer_sort(jsonStr);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        multiLayerSortJS(elementsJS);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'multiFilter': {
+                        const count = parseInt(document.getElementById('multi-filter-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.multi_layer_filter(jsonStr, 'Walls,Doors,Windows', 'Level 1,Level 2', 10.0, 80.0, true);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        multiLayerFilterJS(elementsJS, 'Walls,Doors,Windows', 'Level 1,Level 2', 10.0, 80.0, true);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'compareSets': {
+                        const count = parseInt(document.getElementById('compare-sets-count').value);
+                        const jsonStrA = wasm.generate_model_elements(count);
+                        const jsonStrB = wasm.generate_model_elements(count);
+                        const elementsA = generateModelElementsJS(count);
+                        const elementsB = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.compare_element_sets(jsonStrA, jsonStrB);
+                        wasm.find_changed_elements(jsonStrA, jsonStrB);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        compareElementSetsJS(elementsA, elementsB);
+                        findChangedElementsJS(elementsA, elementsB);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count * 2 };
+                        break;
+                    }
+
+                    case 'fuzzySearch': {
+                        const count = parseInt(document.getElementById('fuzzy-search-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.fuzzy_search_by_name(jsonStr, 'Elemnt', 2); // typo intentional
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        fuzzySearchByNameJS(elementsJS, 'Elemnt', 2);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'fuzzyAlign': {
+                        const count = parseInt(document.getElementById('fuzzy-align-count').value);
+                        const jsonStrA = wasm.generate_model_elements(count);
+                        const jsonStrB = wasm.generate_model_elements(count);
+                        const elementsA = generateModelElementsJS(count);
+                        const elementsB = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.fuzzy_align_elements(jsonStrA, jsonStrB, 3);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        fuzzyAlignElementsJS(elementsA, elementsB, 3);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count * 2, pairs: count };
+                        break;
+                    }
+
+                    case 'pivotAggregate': {
+                        const count = parseInt(document.getElementById('pivot-aggregate-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.pivot_aggregate(jsonStr);
+                        wasm.multi_group_aggregate(jsonStr);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        pivotAggregateJS(elementsJS);
+                        multiGroupAggregateJS(elementsJS);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
                 }
 
                 const speedup = jsTime / wasmTime;
@@ -627,7 +830,13 @@
             
             allResults = [];
             
-            const benchmarks = ['matrixChain', 'transform', 'normals', 'bbox', 'radius', 'knn', 'raycast', 'decimate', 'jsonParse', 'jsonSearch', 'jsonAggregate', 'jsonComplex'];
+            const benchmarks = [
+                'matrixChain', 'transform', 'normals', 'bbox', 
+                'radius', 'knn', 'raycast', 'decimate', 
+                'jsonParse', 'jsonSearch', 'jsonAggregate', 'jsonComplex',
+                'multiSort', 'multiFilter', 'compareSets', 
+                'fuzzySearch', 'fuzzyAlign', 'pivotAggregate'
+            ];
             
             for (const bench of benchmarks) {
                 await window.runBenchmark(bench);
