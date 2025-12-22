@@ -200,6 +200,66 @@
             </div>
         </section>
 
+        <!-- JSON / Object Processing -->
+        <section>
+            <div class="section-header">
+                <h2><span class="icon">📦</span> JSON / Object Processing</h2>
+            </div>
+            <div class="benchmark-grid">
+                <div class="benchmark-card" id="card-json-parse">
+                    <h3>JSON Parse + Filter</h3>
+                    <p class="description">Parse JSON and filter elements by category (model metadata)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="json-parse-count" value="50000" min="1000" step="5000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('jsonParse')">Run</button>
+                    <div class="results" id="results-json-parse" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-json-search">
+                    <h3>Text Search</h3>
+                    <p class="description">Search elements by name (case-insensitive substring match)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="json-search-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('jsonSearch')">Run</button>
+                    <div class="results" id="results-json-search" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-json-aggregate">
+                    <h3>Aggregation</h3>
+                    <p class="description">Group by category and sum areas by level</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="json-aggregate-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('jsonAggregate')">Run</button>
+                    <div class="results" id="results-json-aggregate" style="display: none;"></div>
+                </div>
+
+                <div class="benchmark-card" id="card-json-complex">
+                    <h3>Complex Query</h3>
+                    <p class="description">Multi-condition filter + sort + top N (visible walls with area > 50)</p>
+                    <div class="benchmark-controls">
+                        <label>
+                            Elements:
+                            <input type="number" id="json-complex-count" value="100000" min="1000" step="10000">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" onclick="runBenchmark('jsonComplex')">Run</button>
+                    <div class="results" id="results-json-complex" style="display: none;"></div>
+                </div>
+            </div>
+        </section>
+
         <!-- Code Comparison -->
         <section>
             <div class="section-header">
@@ -285,7 +345,14 @@
                 return;
             }
 
-            const resultsDiv = document.getElementById(`results-${type === 'matrixChain' ? 'matrix-chain' : type}`);
+            const typeToId = {
+                'matrixChain': 'matrix-chain',
+                'jsonParse': 'json-parse',
+                'jsonSearch': 'json-search',
+                'jsonAggregate': 'json-aggregate',
+                'jsonComplex': 'json-complex'
+            };
+            const resultsDiv = document.getElementById(`results-${typeToId[type] || type}`);
             resultsDiv.style.display = 'block';
             resultsDiv.innerHTML = '<div class="running"><div class="spinner"></div> Running benchmark...</div>';
 
@@ -432,6 +499,81 @@
                         };
                         break;
                     }
+
+                    // JSON Processing benchmarks
+                    case 'jsonParse': {
+                        const count = parseInt(document.getElementById('json-parse-count').value);
+                        
+                        // Generate test data as JSON string
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+                        
+                        const startWasm = performance.now();
+                        wasm.filter_by_category(jsonStr, 'Walls');
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        filterByCategoryJS(elementsJS, 'Walls');
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'jsonSearch': {
+                        const count = parseInt(document.getElementById('json-search-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.search_by_name(jsonStr, 'Element_1');
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        searchByNameJS(elementsJS, 'Element_1');
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'jsonAggregate': {
+                        const count = parseInt(document.getElementById('json-aggregate-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.count_by_category(jsonStr);
+                        wasm.sum_area_by_level(jsonStr);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        countByCategoryJS(elementsJS);
+                        sumAreaByLevelJS(elementsJS);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
+
+                    case 'jsonComplex': {
+                        const count = parseInt(document.getElementById('json-complex-count').value);
+                        const jsonStr = wasm.generate_model_elements(count);
+                        const elementsJS = generateModelElementsJS(count);
+
+                        const startWasm = performance.now();
+                        wasm.complex_filter(jsonStr, 'Walls', 50.0);
+                        wasm.top_n_by_area(jsonStr, 100);
+                        wasmTime = performance.now() - startWasm;
+
+                        const startJs = performance.now();
+                        complexFilterJS(elementsJS, 'Walls', 50.0);
+                        topNByAreaJS(elementsJS, 100);
+                        jsTime = performance.now() - startJs;
+
+                        result = { elements: count };
+                        break;
+                    }
                 }
 
                 const speedup = jsTime / wasmTime;
@@ -485,7 +627,7 @@
             
             allResults = [];
             
-            const benchmarks = ['matrixChain', 'transform', 'normals', 'bbox', 'radius', 'knn', 'raycast', 'decimate'];
+            const benchmarks = ['matrixChain', 'transform', 'normals', 'bbox', 'radius', 'knn', 'raycast', 'decimate', 'jsonParse', 'jsonSearch', 'jsonAggregate', 'jsonComplex'];
             
             for (const bench of benchmarks) {
                 await window.runBenchmark(bench);

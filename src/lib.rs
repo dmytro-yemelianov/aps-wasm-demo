@@ -5,9 +5,11 @@
 //! - Mesh processing (vertex transformations, normal calculations)
 //! - Spatial queries (bounding box tests, distance calculations)
 //! - Point cloud processing
+//! - JSON/Object processing (parsing, searching, filtering)
 
 use wasm_bindgen::prelude::*;
 use serde::{Serialize, Deserialize};
+use std::collections::HashMap;
 
 // Initialize panic hook for better error messages
 #[wasm_bindgen(start)]
@@ -465,5 +467,164 @@ pub fn generate_random_mesh(vertex_count: u32, triangle_count: u32, scale: f32) 
     }
     
     data
+}
+
+// ============================================================================
+// JSON / Object Processing
+// ============================================================================
+
+/// Model element structure (like APS model metadata)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelElement {
+    pub id: u32,
+    pub name: String,
+    pub category: String,
+    pub level: String,
+    pub area: f64,
+    pub volume: f64,
+    pub material: String,
+    pub visible: bool,
+    pub properties: HashMap<String, String>,
+}
+
+/// Parse JSON string containing array of model elements
+#[wasm_bindgen]
+pub fn parse_model_json(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    serde_wasm_bindgen::to_value(&elements).unwrap()
+}
+
+/// Filter elements by category (returns matching IDs)
+#[wasm_bindgen]
+pub fn filter_by_category(json_str: &str, category: &str) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    elements.iter()
+        .filter(|e| e.category == category)
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Search elements where name contains search term (case-insensitive)
+#[wasm_bindgen]
+pub fn search_by_name(json_str: &str, search_term: &str) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let search_lower = search_term.to_lowercase();
+    elements.iter()
+        .filter(|e| e.name.to_lowercase().contains(&search_lower))
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Filter elements by numeric range (area between min and max)
+#[wasm_bindgen]
+pub fn filter_by_area_range(json_str: &str, min_area: f64, max_area: f64) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    elements.iter()
+        .filter(|e| e.area >= min_area && e.area <= max_area)
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Count elements grouped by category
+#[wasm_bindgen]
+pub fn count_by_category(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let mut counts: HashMap<String, u32> = HashMap::new();
+    
+    for element in elements {
+        *counts.entry(element.category).or_insert(0) += 1;
+    }
+    
+    serde_wasm_bindgen::to_value(&counts).unwrap()
+}
+
+/// Sum area grouped by level
+#[wasm_bindgen]
+pub fn sum_area_by_level(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let mut sums: HashMap<String, f64> = HashMap::new();
+    
+    for element in elements {
+        *sums.entry(element.level).or_insert(0.0) += element.area;
+    }
+    
+    serde_wasm_bindgen::to_value(&sums).unwrap()
+}
+
+/// Find elements with specific property value
+#[wasm_bindgen]
+pub fn find_by_property(json_str: &str, prop_name: &str, prop_value: &str) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    elements.iter()
+        .filter(|e| e.properties.get(prop_name).map(|v| v == prop_value).unwrap_or(false))
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Complex query: visible elements in category with area > threshold
+#[wasm_bindgen]
+pub fn complex_filter(json_str: &str, category: &str, min_area: f64) -> Vec<u32> {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    elements.iter()
+        .filter(|e| e.visible && e.category == category && e.area > min_area)
+        .map(|e| e.id)
+        .collect()
+}
+
+/// Get unique values for a field (categories)
+#[wasm_bindgen]
+pub fn get_unique_categories(json_str: &str) -> JsValue {
+    let elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    let unique: Vec<String> = elements.iter()
+        .map(|e| e.category.clone())
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
+    
+    serde_wasm_bindgen::to_value(&unique).unwrap()
+}
+
+/// Sort elements by area and return top N IDs
+#[wasm_bindgen]
+pub fn top_n_by_area(json_str: &str, n: u32) -> Vec<u32> {
+    let mut elements: Vec<ModelElement> = serde_json::from_str(json_str).unwrap_or_default();
+    elements.sort_by(|a, b| b.area.partial_cmp(&a.area).unwrap());
+    elements.iter().take(n as usize).map(|e| e.id).collect()
+}
+
+/// Generate random model elements for testing
+#[wasm_bindgen]
+pub fn generate_model_elements(count: u32) -> String {
+    use rand::Rng;
+    let mut rng = rand::rng();
+    
+    let categories = ["Walls", "Doors", "Windows", "Floors", "Ceilings", "Columns", "Beams", "Furniture", "Equipment", "Pipes"];
+    let levels = ["Level 1", "Level 2", "Level 3", "Level 4", "Roof"];
+    let materials = ["Concrete", "Steel", "Wood", "Glass", "Aluminum", "Brick", "Gypsum", "Plastic"];
+    
+    let elements: Vec<ModelElement> = (0..count).map(|i| {
+        let mut properties = HashMap::new();
+        properties.insert("Mark".to_string(), format!("M{}", i));
+        properties.insert("Phase".to_string(), if rng.random::<bool>() { "New" } else { "Existing" }.to_string());
+        properties.insert("Manufacturer".to_string(), format!("Manufacturer{}", rng.random::<u32>() % 20));
+        
+        let cat_idx = (rng.random::<u32>() % categories.len() as u32) as usize;
+        let lvl_idx = (rng.random::<u32>() % levels.len() as u32) as usize;
+        let mat_idx = (rng.random::<u32>() % materials.len() as u32) as usize;
+        
+        ModelElement {
+            id: i,
+            name: format!("Element_{}", i),
+            category: categories[cat_idx].to_string(),
+            level: levels[lvl_idx].to_string(),
+            area: rng.random::<f64>() * 100.0,
+            volume: rng.random::<f64>() * 50.0,
+            material: materials[mat_idx].to_string(),
+            visible: rng.random::<bool>(),
+            properties,
+        }
+    }).collect();
+    
+    serde_json::to_string(&elements).unwrap_or_default()
 }
 

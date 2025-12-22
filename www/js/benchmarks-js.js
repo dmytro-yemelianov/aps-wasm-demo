@@ -330,6 +330,118 @@ function generateRandomMeshJS(vertexCount, triangleCount, scale) {
     return { vertices, indices };
 }
 
+// ============================================================================
+// JSON / Object Processing
+// ============================================================================
+
+/**
+ * Parse JSON string to objects
+ */
+function parseModelJsonJS(jsonStr) {
+    return JSON.parse(jsonStr);
+}
+
+/**
+ * Filter elements by category
+ */
+function filterByCategoryJS(elements, category) {
+    return elements.filter(e => e.category === category).map(e => e.id);
+}
+
+/**
+ * Search elements by name (case-insensitive)
+ */
+function searchByNameJS(elements, searchTerm) {
+    const searchLower = searchTerm.toLowerCase();
+    return elements.filter(e => e.name.toLowerCase().includes(searchLower)).map(e => e.id);
+}
+
+/**
+ * Filter elements by area range
+ */
+function filterByAreaRangeJS(elements, minArea, maxArea) {
+    return elements.filter(e => e.area >= minArea && e.area <= maxArea).map(e => e.id);
+}
+
+/**
+ * Count elements by category
+ */
+function countByCategoryJS(elements) {
+    const counts = {};
+    for (const element of elements) {
+        counts[element.category] = (counts[element.category] || 0) + 1;
+    }
+    return counts;
+}
+
+/**
+ * Sum area by level
+ */
+function sumAreaByLevelJS(elements) {
+    const sums = {};
+    for (const element of elements) {
+        sums[element.level] = (sums[element.level] || 0) + element.area;
+    }
+    return sums;
+}
+
+/**
+ * Find elements by property value
+ */
+function findByPropertyJS(elements, propName, propValue) {
+    return elements.filter(e => e.properties && e.properties[propName] === propValue).map(e => e.id);
+}
+
+/**
+ * Complex filter: visible elements in category with area > threshold
+ */
+function complexFilterJS(elements, category, minArea) {
+    return elements.filter(e => e.visible && e.category === category && e.area > minArea).map(e => e.id);
+}
+
+/**
+ * Get unique categories
+ */
+function getUniqueCategoriesJS(elements) {
+    return [...new Set(elements.map(e => e.category))];
+}
+
+/**
+ * Get top N elements by area
+ */
+function topNByAreaJS(elements, n) {
+    return elements.slice().sort((a, b) => b.area - a.area).slice(0, n).map(e => e.id);
+}
+
+/**
+ * Generate random model elements for testing
+ */
+function generateModelElementsJS(count) {
+    const categories = ["Walls", "Doors", "Windows", "Floors", "Ceilings", "Columns", "Beams", "Furniture", "Equipment", "Pipes"];
+    const levels = ["Level 1", "Level 2", "Level 3", "Level 4", "Roof"];
+    const materials = ["Concrete", "Steel", "Wood", "Glass", "Aluminum", "Brick", "Gypsum", "Plastic"];
+    
+    const elements = [];
+    for (let i = 0; i < count; i++) {
+        elements.push({
+            id: i,
+            name: `Element_${i}`,
+            category: categories[Math.floor(Math.random() * categories.length)],
+            level: levels[Math.floor(Math.random() * levels.length)],
+            area: Math.random() * 100,
+            volume: Math.random() * 50,
+            material: materials[Math.floor(Math.random() * materials.length)],
+            visible: Math.random() > 0.5,
+            properties: {
+                Mark: `M${i}`,
+                Phase: Math.random() > 0.5 ? "New" : "Existing",
+                Manufacturer: `Manufacturer${Math.floor(Math.random() * 20)}`
+            }
+        });
+    }
+    return elements;
+}
+
 // Export for module use
 if (typeof module !== 'undefined') {
     module.exports = {
@@ -345,6 +457,17 @@ if (typeof module !== 'undefined') {
         decimatePointCloudJS,
         generateRandomPointsJS,
         generateRandomMeshJS,
+        parseModelJsonJS,
+        filterByCategoryJS,
+        searchByNameJS,
+        filterByAreaRangeJS,
+        countByCategoryJS,
+        sumAreaByLevelJS,
+        findByPropertyJS,
+        complexFilterJS,
+        getUniqueCategoriesJS,
+        topNByAreaJS,
+        generateModelElementsJS,
     };
 }
 
