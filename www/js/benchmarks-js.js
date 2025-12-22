@@ -342,31 +342,35 @@ function parseModelJsonJS(jsonStr) {
 }
 
 /**
- * Filter elements by category
+ * Filter elements by category - FAIR: accepts JSON string like WASM
  */
-function filterByCategoryJS(elements, category) {
+function filterByCategoryJS(jsonStr, category) {
+    const elements = JSON.parse(jsonStr);  // Parse JSON like WASM does
     return elements.filter(e => e.category === category).map(e => e.id);
 }
 
 /**
- * Search elements by name (case-insensitive)
+ * Search elements by name (case-insensitive) - FAIR: accepts JSON string
  */
-function searchByNameJS(elements, searchTerm) {
+function searchByNameJS(jsonStr, searchTerm) {
+    const elements = JSON.parse(jsonStr);  // Parse JSON like WASM does
     const searchLower = searchTerm.toLowerCase();
     return elements.filter(e => e.name.toLowerCase().includes(searchLower)).map(e => e.id);
 }
 
 /**
- * Filter elements by area range
+ * Filter elements by area range - FAIR: accepts JSON string
  */
-function filterByAreaRangeJS(elements, minArea, maxArea) {
+function filterByAreaRangeJS(jsonStr, minArea, maxArea) {
+    const elements = JSON.parse(jsonStr);
     return elements.filter(e => e.area >= minArea && e.area <= maxArea).map(e => e.id);
 }
 
 /**
- * Count elements by category
+ * Count elements by category - FAIR: accepts JSON string
  */
-function countByCategoryJS(elements) {
+function countByCategoryJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     const counts = {};
     for (const element of elements) {
         counts[element.category] = (counts[element.category] || 0) + 1;
@@ -375,9 +379,10 @@ function countByCategoryJS(elements) {
 }
 
 /**
- * Sum area by level
+ * Sum area by level - FAIR: accepts JSON string
  */
-function sumAreaByLevelJS(elements) {
+function sumAreaByLevelJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     const sums = {};
     for (const element of elements) {
         sums[element.level] = (sums[element.level] || 0) + element.area;
@@ -386,30 +391,34 @@ function sumAreaByLevelJS(elements) {
 }
 
 /**
- * Find elements by property value
+ * Find elements by property value - FAIR: accepts JSON string
  */
-function findByPropertyJS(elements, propName, propValue) {
+function findByPropertyJS(jsonStr, propName, propValue) {
+    const elements = JSON.parse(jsonStr);
     return elements.filter(e => e.properties && e.properties[propName] === propValue).map(e => e.id);
 }
 
 /**
- * Complex filter: visible elements in category with area > threshold
+ * Complex filter: visible elements in category with area > threshold - FAIR: accepts JSON string
  */
-function complexFilterJS(elements, category, minArea) {
+function complexFilterJS(jsonStr, category, minArea) {
+    const elements = JSON.parse(jsonStr);
     return elements.filter(e => e.visible && e.category === category && e.area > minArea).map(e => e.id);
 }
 
 /**
- * Get unique categories
+ * Get unique categories - FAIR: accepts JSON string
  */
-function getUniqueCategoriesJS(elements) {
+function getUniqueCategoriesJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     return [...new Set(elements.map(e => e.category))];
 }
 
 /**
- * Get top N elements by area
+ * Get top N elements by area - FAIR: accepts JSON string
  */
-function topNByAreaJS(elements, n) {
+function topNByAreaJS(jsonStr, n) {
+    const elements = JSON.parse(jsonStr);
     return elements.slice().sort((a, b) => b.area - a.area).slice(0, n).map(e => e.id);
 }
 
@@ -418,9 +427,10 @@ function topNByAreaJS(elements, n) {
 // ============================================================================
 
 /**
- * Multi-layer sort: category (asc), level (asc), area (desc)
+ * Multi-layer sort: category (asc), level (asc), area (desc) - FAIR: accepts JSON string
  */
-function multiLayerSortJS(elements) {
+function multiLayerSortJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     return elements.slice().sort((a, b) => {
         // Primary: category ascending
         const catCmp = a.category.localeCompare(b.category);
@@ -436,9 +446,10 @@ function multiLayerSortJS(elements) {
 }
 
 /**
- * Multi-layer filter with AND conditions
+ * Multi-layer filter with AND conditions - FAIR: accepts JSON string
  */
-function multiLayerFilterJS(elements, categories, levels, minArea, maxArea, visibleOnly) {
+function multiLayerFilterJS(jsonStr, categories, levels, minArea, maxArea, visibleOnly) {
+    const elements = JSON.parse(jsonStr);
     const catSet = new Set(categories.split(',').map(s => s.trim()).filter(s => s));
     const levelSet = new Set(levels.split(',').map(s => s.trim()).filter(s => s));
     
@@ -452,17 +463,21 @@ function multiLayerFilterJS(elements, categories, levels, minArea, maxArea, visi
 }
 
 /**
- * Compare two element sets and find differences (set A - set B)
+ * Compare two element sets and find differences (set A - set B) - FAIR: accepts JSON strings
  */
-function compareElementSetsJS(elementsA, elementsB) {
+function compareElementSetsJS(jsonStrA, jsonStrB) {
+    const elementsA = JSON.parse(jsonStrA);
+    const elementsB = JSON.parse(jsonStrB);
     const idsB = new Set(elementsB.map(e => e.id));
     return elementsA.filter(e => !idsB.has(e.id)).map(e => e.id);
 }
 
 /**
- * Find elements with changed properties between two sets
+ * Find elements with changed properties between two sets - FAIR: accepts JSON strings
  */
-function findChangedElementsJS(oldElements, newElements) {
+function findChangedElementsJS(jsonStrOld, jsonStrNew) {
+    const oldElements = JSON.parse(jsonStrOld);
+    const newElements = JSON.parse(jsonStrNew);
     const oldMap = new Map(oldElements.map(e => [e.id, e]));
     
     return newElements.filter(newE => {
@@ -508,9 +523,10 @@ function levenshteinDistanceJS(s1, s2) {
 }
 
 /**
- * Fuzzy search by name with Levenshtein distance
+ * Fuzzy search by name with Levenshtein distance - FAIR: accepts JSON string
  */
-function fuzzySearchByNameJS(elements, searchTerm, maxDistance) {
+function fuzzySearchByNameJS(jsonStr, searchTerm, maxDistance) {
+    const elements = JSON.parse(jsonStr);
     const searchLower = searchTerm.toLowerCase();
     
     return elements.filter(e => {
@@ -532,9 +548,11 @@ function fuzzySearchByNameJS(elements, searchTerm, maxDistance) {
 }
 
 /**
- * Fuzzy match elements between two sets based on name similarity
+ * Fuzzy match elements between two sets based on name similarity - FAIR: accepts JSON strings
  */
-function fuzzyAlignElementsJS(elementsA, elementsB, maxDistance) {
+function fuzzyAlignElementsJS(jsonStrA, jsonStrB, maxDistance) {
+    const elementsA = JSON.parse(jsonStrA);
+    const elementsB = JSON.parse(jsonStrB);
     const matches = [];
     
     for (const elemA of elementsA) {
@@ -561,9 +579,10 @@ function fuzzyAlignElementsJS(elementsA, elementsB, maxDistance) {
 }
 
 /**
- * Group and aggregate: sum area by category and level (pivot table style)
+ * Group and aggregate: sum area by category and level (pivot table style) - FAIR: accepts JSON string
  */
-function pivotAggregateJS(elements) {
+function pivotAggregateJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     const pivot = {};
     
     for (const elem of elements) {
@@ -577,9 +596,10 @@ function pivotAggregateJS(elements) {
 }
 
 /**
- * Multi-field grouping with count and sum
+ * Multi-field grouping with count and sum - FAIR: accepts JSON string
  */
-function multiGroupAggregateJS(elements) {
+function multiGroupAggregateJS(jsonStr) {
+    const elements = JSON.parse(jsonStr);
     const groups = new Map();
     
     for (const elem of elements) {
