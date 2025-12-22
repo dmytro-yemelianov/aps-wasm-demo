@@ -359,7 +359,7 @@
                             <button class="btn btn-sm btn-scale" onclick="runScaleTest('transform')">📈</button>
                         </td>
                     </tr>
-                    <tr data-benchmark="normals" data-scales="1000,10000,50000,100000">
+                    <tr data-benchmark="normals" data-scales='[{"v":1000,"t":2000},{"v":5000,"t":10000},{"v":25000,"t":50000},{"v":50000,"t":100000}]'>
                         <td><div class="benchmark-name">Normal Calc</div><div class="benchmark-desc">Smooth normals</div></td>
                         <td><input type="number" class="param-input" id="normals-verts" value="50000" style="width:50px"><input type="number" class="param-input" id="normals-tris" value="100000" style="width:55px"></td>
                         <td><div class="mini-chart" id="chart-normals"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
@@ -393,7 +393,7 @@
             <table class="benchmark-table">
                 <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
                 <tbody>
-                    <tr data-benchmark="radius" data-scales="1000,10000,100000,500000">
+                    <tr data-benchmark="radius" data-scales='[{"n":1000,"r":5},{"n":10000,"r":8},{"n":100000,"r":10},{"n":500000,"r":15}]'>
                         <td><div class="benchmark-name">Radius Search</div><div class="benchmark-desc">Points in distance</div></td>
                         <td><input type="number" class="param-input" id="radius-count" value="100000" style="width:55px"><input type="number" class="param-input" id="radius-size" value="10" style="width:35px"></td>
                         <td><div class="mini-chart" id="chart-radius"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
@@ -405,7 +405,7 @@
                             <button class="btn btn-sm btn-scale" onclick="runScaleTest('radius')">📈</button>
                         </td>
                     </tr>
-                    <tr data-benchmark="knn" data-scales="1000,5000,10000,20000">
+                    <tr data-benchmark="knn" data-scales='[{"n":1000,"k":10},{"n":5000,"k":25},{"n":10000,"k":50},{"n":20000,"k":100}]'>
                         <td><div class="benchmark-name">K-Nearest</div><div class="benchmark-desc">Find K closest</div></td>
                         <td><input type="number" class="param-input" id="knn-count" value="10000" style="width:55px"><input type="number" class="param-input" id="knn-k" value="50" style="width:35px"></td>
                         <td><div class="mini-chart" id="chart-knn"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
@@ -439,7 +439,7 @@
             <table class="benchmark-table">
                 <thead><tr><th>Benchmark</th><th>N</th><th>Chart</th><th>WASM</th><th>JS</th><th>×</th><th></th></tr></thead>
                 <tbody>
-                    <tr data-benchmark="decimate" data-scales="10000,100000,500000,1000000">
+                    <tr data-benchmark="decimate" data-scales='[{"n":10000,"voxel":0.5},{"n":100000,"voxel":1},{"n":500000,"voxel":1.5},{"n":1000000,"voxel":2}]'>
                         <td><div class="benchmark-name">Voxel Decimate</div><div class="benchmark-desc">Grid downsample</div></td>
                         <td><input type="number" class="param-input" id="decimate-count" value="500000" style="width:60px"><input type="number" class="param-input" id="decimate-voxel" value="1" style="width:35px"></td>
                         <td><div class="mini-chart" id="chart-decimate"><div class="mini-bar wasm"></div><div class="mini-bar js"></div></div></td>
@@ -660,11 +660,14 @@
             document.getElementById('summary-tests').textContent = allResults.length;
         }
 
-        async function runBenchmarkWithN(type, n) {
+        // params can be a number (n) or an object with multiple params
+        async function runBenchmarkWithParams(type, params) {
             let wasmTime, jsTime;
+            const p = typeof params === 'number' ? { n: params } : params;
             
             switch (type) {
                 case 'matrixChain': {
+                    const n = p.n;
                     const startWasm = performance.now();
                     wasm.multiply_matrices_chain(n);
                     wasmTime = performance.now() - startWasm;
@@ -674,6 +677,7 @@
                     break;
                 }
                 case 'transform': {
+                    const n = p.n;
                     const vertices = generateRandomPointsJS(n, 100);
                     const matrix = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 10,20,30,1]);
                     const startWasm = performance.now();
@@ -685,7 +689,9 @@
                     break;
                 }
                 case 'normals': {
-                    const mesh = generateRandomMeshJS(n, n * 2, 100);
+                    const verts = p.v || p.n;
+                    const tris = p.t || verts * 2;
+                    const mesh = generateRandomMeshJS(verts, tris, 100);
                     const startWasm = performance.now();
                     wasm.calculate_normals(mesh.vertices, mesh.indices);
                     wasmTime = performance.now() - startWasm;
@@ -695,6 +701,7 @@
                     break;
                 }
                 case 'bbox': {
+                    const n = p.n;
                     const points = generateRandomPointsJS(n, 100);
                     const startWasm = performance.now();
                     wasm.calculate_bounding_box(points);
@@ -705,26 +712,31 @@
                     break;
                 }
                 case 'radius': {
+                    const n = p.n;
+                    const r = p.r || 10;
                     const points = generateRandomPointsJS(n, 100);
                     const startWasm = performance.now();
-                    wasm.find_points_in_radius(points, 0, 0, 0, 10);
+                    wasm.find_points_in_radius(points, 0, 0, 0, r);
                     wasmTime = performance.now() - startWasm;
                     const startJs = performance.now();
-                    findPointsInRadiusJS(points, 0, 0, 0, 10);
+                    findPointsInRadiusJS(points, 0, 0, 0, r);
                     jsTime = performance.now() - startJs;
                     break;
                 }
                 case 'knn': {
+                    const n = p.n;
+                    const k = p.k || 50;
                     const points = generateRandomPointsJS(n, 100);
                     const startWasm = performance.now();
-                    wasm.find_k_nearest(points, 0, 0, 0, 50);
+                    wasm.find_k_nearest(points, 0, 0, 0, k);
                     wasmTime = performance.now() - startWasm;
                     const startJs = performance.now();
-                    findKNearestJS(points, 0, 0, 0, 50);
+                    findKNearestJS(points, 0, 0, 0, k);
                     jsTime = performance.now() - startJs;
                     break;
                 }
                 case 'raycast': {
+                    const n = p.n;
                     const mesh = generateRandomMeshJS(n * 3, n, 100);
                     const rayOrigin = new Float32Array([0, 0, -50]);
                     const rayDir = new Float32Array([0, 0, 1]);
@@ -737,16 +749,19 @@
                     break;
                 }
                 case 'decimate': {
+                    const n = p.n;
+                    const voxel = p.voxel || 1;
                     const points = generateRandomPointsJS(n, 100);
                     const startWasm = performance.now();
-                    wasm.decimate_point_cloud(points, 1);
+                    wasm.decimate_point_cloud(points, voxel);
                     wasmTime = performance.now() - startWasm;
                     const startJs = performance.now();
-                    decimatePointCloudJS(points, 1);
+                    decimatePointCloudJS(points, voxel);
                     jsTime = performance.now() - startJs;
                     break;
                 }
                 case 'jsonParse': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -758,6 +773,7 @@
                     break;
                 }
                 case 'jsonSearch': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -769,6 +785,7 @@
                     break;
                 }
                 case 'jsonAggregate': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -782,6 +799,7 @@
                     break;
                 }
                 case 'jsonComplex': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -795,6 +813,7 @@
                     break;
                 }
                 case 'multiSort': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -806,6 +825,7 @@
                     break;
                 }
                 case 'multiFilter': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -817,6 +837,7 @@
                     break;
                 }
                 case 'compareSets': {
+                    const n = p.n;
                     const jsonStrA = wasm.generate_model_elements(n);
                     const jsonStrB = wasm.generate_model_elements(n);
                     const elementsA = generateModelElementsJS(n);
@@ -832,6 +853,7 @@
                     break;
                 }
                 case 'fuzzySearch': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -843,6 +865,7 @@
                     break;
                 }
                 case 'fuzzyAlign': {
+                    const n = p.n;
                     const jsonStrA = wasm.generate_model_elements(n);
                     const jsonStrB = wasm.generate_model_elements(n);
                     const elementsA = generateModelElementsJS(n);
@@ -856,6 +879,7 @@
                     break;
                 }
                 case 'pivotAggregate': {
+                    const n = p.n;
                     const jsonStr = wasm.generate_model_elements(n);
                     const elementsJS = generateModelElementsJS(n);
                     const startWasm = performance.now();
@@ -870,7 +894,7 @@
                 }
             }
             
-            return { wasmTime, jsTime, speedup: jsTime / wasmTime };
+            return { wasmTime, jsTime, speedup: jsTime / wasmTime, params: p };
         }
 
         window.runBenchmark = async function(type) {
@@ -878,11 +902,11 @@
             await new Promise(r => setTimeout(r, 50));
             
             const row = document.querySelector(`tr[data-benchmark="${type}"]`);
-            const inputEl = row.querySelector('.param-input');
-            const n = parseInt(inputEl.value);
+            const inputs = row.querySelectorAll('.param-input');
+            const n = parseInt(inputs[0].value);
             
             try {
-                const result = await runBenchmarkWithN(type, n);
+                const result = await runBenchmarkWithParams(type, n);
                 allResults.push({ type, ...result });
                 updateResults(type, result.wasmTime, result.jsTime, result.speedup);
                 updateSummary();
@@ -895,8 +919,18 @@
             if (!wasmReady) return alert('WASM not loaded');
             
             const row = document.querySelector(`tr[data-benchmark="${type}"]`);
-            const scales = row.dataset.scales.split(',').map(Number);
+            const scalesRaw = row.dataset.scales;
             const benchmarkName = row.querySelector('.benchmark-name').textContent;
+            
+            // Parse scales: either JSON array of objects or comma-separated numbers
+            let scales;
+            let isMultiParam = false;
+            try {
+                scales = JSON.parse(scalesRaw);
+                isMultiParam = typeof scales[0] === 'object';
+            } catch {
+                scales = scalesRaw.split(',').map(Number);
+            }
             
             document.getElementById('scale-modal-title').textContent = `📈 Scale Test: ${benchmarkName}`;
             document.getElementById('scale-modal-body').innerHTML = `
@@ -910,26 +944,47 @@
             await new Promise(r => setTimeout(r, 100));
             
             const results = [];
-            for (const n of scales) {
+            for (const scale of scales) {
                 try {
-                    const result = await runBenchmarkWithN(type, n);
-                    results.push({ n, ...result });
+                    const params = isMultiParam ? scale : { n: scale };
+                    const result = await runBenchmarkWithParams(type, params);
+                    results.push({ ...result, scaleConfig: params });
                 } catch (e) {
-                    results.push({ n, wasmTime: 0, jsTime: 0, speedup: 0, error: true });
+                    const params = isMultiParam ? scale : { n: scale };
+                    results.push({ wasmTime: 0, jsTime: 0, speedup: 0, error: true, scaleConfig: params });
                 }
                 await new Promise(r => setTimeout(r, 50));
             }
             
-            renderScaleResults(benchmarkName, results);
+            renderScaleResults(benchmarkName, results, type);
         };
 
-        function renderScaleResults(name, results) {
+        function formatScaleLabel(config, type) {
+            // Format based on benchmark type
+            if (type === 'normals') {
+                return `${config.v >= 1000 ? config.v/1000 + 'K' : config.v}v/${config.t >= 1000 ? config.t/1000 + 'K' : config.t}t`;
+            } else if (type === 'radius') {
+                const n = config.n >= 1000 ? config.n/1000 + 'K' : config.n;
+                return `${n} r=${config.r}`;
+            } else if (type === 'knn') {
+                const n = config.n >= 1000 ? config.n/1000 + 'K' : config.n;
+                return `${n} k=${config.k}`;
+            } else if (type === 'decimate') {
+                const n = config.n >= 1000000 ? config.n/1000000 + 'M' : config.n >= 1000 ? config.n/1000 + 'K' : config.n;
+                return `${n} v=${config.voxel}`;
+            } else {
+                const n = config.n;
+                return n >= 1000000 ? `${n/1000000}M` : n >= 1000 ? `${n/1000}K` : n;
+            }
+        }
+
+        function renderScaleResults(name, results, type) {
             const maxTime = Math.max(...results.map(r => Math.max(r.wasmTime, r.jsTime)));
             
             const chartBars = results.map(r => {
                 const wasmH = maxTime > 0 ? (r.wasmTime / maxTime) * 100 : 0;
                 const jsH = maxTime > 0 ? (r.jsTime / maxTime) * 100 : 0;
-                const label = r.n >= 1000000 ? `${r.n/1000000}M` : r.n >= 1000 ? `${r.n/1000}K` : r.n;
+                const label = formatScaleLabel(r.scaleConfig, type);
                 return `
                     <div class="scale-bar-group">
                         <div class="scale-bars">
@@ -946,11 +1001,12 @@
             }).join('');
             
             const tableRows = results.map(r => {
-                const label = r.n >= 1000000 ? `${r.n/1000000}M` : r.n >= 1000 ? `${r.n/1000}K` : r.n;
+                const label = formatScaleLabel(r.scaleConfig, type);
+                const details = Object.entries(r.scaleConfig).map(([k,v]) => `${k}=${v}`).join(', ');
                 const speedupClass = r.speedup >= 1 ? 'fast' : 'slow';
                 return `
                     <tr>
-                        <td><strong>${label}</strong> (${r.n.toLocaleString()})</td>
+                        <td><strong>${label}</strong><br><span style="font-size:0.65rem;color:var(--text-muted)">${details}</span></td>
                         <td class="result-wasm">${r.wasmTime.toFixed(2)} ms</td>
                         <td class="result-js">${r.jsTime.toFixed(2)} ms</td>
                         <td><span class="speedup ${speedupClass}">${r.speedup.toFixed(2)}×</span></td>
@@ -965,7 +1021,7 @@
                 </div>
                 <table class="scale-results-table">
                     <thead>
-                        <tr><th>Scale (N)</th><th>WASM</th><th>JavaScript</th><th>Speedup</th></tr>
+                        <tr><th>Parameters</th><th>WASM</th><th>JavaScript</th><th>Speedup</th></tr>
                     </thead>
                     <tbody>${tableRows}</tbody>
                 </table>
