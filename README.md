@@ -1,4 +1,6 @@
-# APS WASM Demo - Performance Comparison
+# 🌼 APS WASM Demo - Performance Comparison
+
+Part of the [RAPS](https://rapscli.xyz) (rapeseed — **R**ust **A**utodesk **P**latform **S**ervices) ecosystem.
 
 Interactive benchmark comparing **Rust/WASM** vs **JavaScript** for heavy 3D computations commonly used in CAD/BIM viewers.
 
